@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react';
 import { uploadChatFile } from '@/api/chatFileUpload';
+import { uploadChatImage } from '@/api/chatImageUpload';
 import { api } from '@/api/client';
 import type { ChatMessage, Room, User } from '@/types';
 import { buildTempMessage, markTempFailed, removeTemp, upsertTemp } from '../utils/messageCache';
@@ -13,7 +14,7 @@ import {
 } from '../utils/messageStore';
 import { dropEntry, getEntry, openOutbox, putEntry, setFailed, type SendInput } from '../utils/outbox';
 import { isDirectRoom, previewOf, upsertRoom } from '../utils/rooms';
-import { setUploadProgress } from '../utils/uploadProgress';
+import { imageUploadKey, setUploadProgress } from '../utils/uploadProgress';
 import { SEND_TIMEOUT_MS, sendErrorText, shouldRetrySend } from '../utils/sendPolicy';
 
 export type { SendInput } from '../utils/outbox';
@@ -29,13 +30,22 @@ async function deliver({ clientId, roomId, input }: SendVars): Promise<ChatMessa
   // Id đã tải lên nằm trong hộp thư đi: "Thử lại" (kể cả sau F5) không tải lại phần đã lên
   const job = getEntry(clientId)?.uploads ?? { uploaded: [] };
   const imageIds: string[] = [];
-  for (const [index, image] of (input.images ?? []).entries()) {
+  const images = input.images ?? [];
+  // Ảnh đã có id (chọn từ bộ sưu tập, hoặc đã lên ở lần thử trước) hiện xong ngay; còn lại chờ tới lượt
+  images.forEach((image, index) =>
+    setUploadProgress(imageUploadKey(clientId, index), image.imageId || job.uploaded[index] ? 100 : null),
+  );
+  // Tải lần lượt theo thứ tự: ảnh 1 xong mới tới ảnh 2, mỗi ô ảnh hiện % của riêng nó
+  for (const [index, image] of images.entries()) {
     if (image.imageId) {
       imageIds.push(image.imageId);
       continue;
     }
     if (!job.uploaded[index] && image.file) {
-      job.uploaded[index] = (await api.uploadImage(roomId, image.file)).id;
+      const key = imageUploadKey(clientId, index);
+      setUploadProgress(key, 0);
+      const uploaded = await uploadChatImage(roomId, image.file, (percent) => setUploadProgress(key, percent));
+      job.uploaded[index] = uploaded.id;
     }
     imageIds.push(job.uploaded[index]);
   }

@@ -27,6 +27,8 @@ import { avatarCoverGradient } from '@/lib/avatar';
 import { compressImage } from '@/lib/image';
 import type { useRoomPrefs } from '../hooks/useRoomPrefs';
 import { mergePhotos } from '../utils/media';
+import { ownImageSrc, photoThumbSrc } from '../utils/messageStore';
+import { PhotoThumb } from './PhotoThumb';
 import { requestNotifyPermission } from '@/lib/notify';
 import { formatBytes } from '../utils/attachments';
 import { UserPicker } from './UserPicker';
@@ -562,7 +564,7 @@ export function GroupDrawer({
                       className="group-thumb"
                       onClick={() => setPhotoOpen(true)}
                     >
-                      <img src={fileSrc(image.url)} alt="" />
+                      <PhotoThumb url={image.url} />
                     </button>
                   ))}
                   {photos.length > 9 ? (
@@ -701,7 +703,13 @@ export function GroupDrawer({
         <div className="gallery-grid">
           {photos.map((image) => (
             <div key={image.id} className="gallery-item">
-              <CopyableImage src={fileSrc(image.url)} alt={image.filename} />
+              <CopyableImage
+                src={photoThumbSrc(image.url)}
+                fallback={ownImageSrc(image.url)}
+                previewSrc={ownImageSrc(image.url)}
+                alt={image.filename}
+                loading="lazy"
+              />
             </div>
           ))}
         </div>

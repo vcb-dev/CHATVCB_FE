@@ -33,6 +33,7 @@ function copyAction(src: string) {
   };
 }
 
-export function CopyableImage(props: ImageProps & { src: string }) {
-  return <Image {...props} preview={{ actionsRender: copyAction(props.src) }} />;
+/** `previewSrc`: ảnh đầy đủ khi phóng to (và để sao chép), còn `src` có thể là ảnh nhỏ cho lưới */
+export function CopyableImage({ previewSrc, ...props }: ImageProps & { src: string; previewSrc?: string }) {
+  return <Image {...props} preview={{ src: previewSrc, actionsRender: copyAction(previewSrc ?? props.src) }} />;
 }

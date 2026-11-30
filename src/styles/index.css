@@ -1626,14 +1626,52 @@ button.app-menu-foot-item:hover {
   opacity: 0.6;
 }
 
-.row .bubble.has-image {
+.row .bubble.has-image,
+.row.mine .bubble.has-image {
   padding: 0;
-  overflow: hidden;
+  background: transparent;
+  box-shadow: none;
   border-radius: 14px;
+  overflow: visible;
 }
 
-.row .bubble.has-image.has-text {
-  padding: 6px 10px 8px 6px;
+.row .bubble.has-image.has-text,
+.row.mine .bubble.has-image.has-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.row.mine .bubble.has-image.has-text {
+  align-items: flex-end;
+}
+
+.row .bubble.has-image.has-text > .rich-text {
+  padding: 9px 14px;
+  border-radius: 18px;
+  background: var(--ui-bg-panel);
+  color: var(--ui-text);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+  max-width: 100%;
+}
+
+.row.mine .bubble.has-image.has-text > .rich-text {
+  background: var(--ui-primary-deep);
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+}
+
+.row.theirs.tagged .bubble.has-image.has-text > .rich-text {
+  background: var(--ui-warning-soft);
+  box-shadow: none;
+}
+
+.row .bubble.has-image.has-text > .edited-mark {
+  margin-top: 0;
+  padding: 0 4px;
+  color: var(--ui-text-time);
+  opacity: 1;
 }
 
 .row .bubble.has-card,
@@ -1652,11 +1690,6 @@ button.app-menu-foot-item:hover {
   max-width: min(240px, 70vw);
   border-radius: 14px;
   overflow: hidden;
-}
-
-.bubble.has-text .chat-photo,
-.bubble.has-text .ant-image {
-  margin-bottom: 6px;
 }
 
 .row .bubble.sticker,
@@ -4338,7 +4371,7 @@ button.app-menu-foot-item:hover {
   display: grid;
   gap: 2px;
   max-width: 300px;
-  border-radius: var(--ui-radius);
+  border-radius: 14px;
   overflow: hidden;
 }
 
@@ -4359,8 +4392,10 @@ button.app-menu-foot-item:hover {
 
 .image-album .ant-image {
   width: 100%;
+  max-width: none;
   aspect-ratio: 1;
   display: block;
+  border-radius: 0;
 }
 
 .image-album .ant-image img {
@@ -4368,6 +4403,7 @@ button.app-menu-foot-item:hover {
   height: 100%;
   object-fit: cover;
   display: block;
+  border-radius: 0;
 }
 
 /* Tin nhắn thoại */
@@ -6089,6 +6125,70 @@ button.app-menu-foot-item:hover {
 /* Tệp tải thẳng lên R2 đã hiện "Đang tải lên x%": bỏ vòng xoay để khỏi đè lên chữ */
 .bubble.is-uploading:has(.file-card-progress)::after {
   display: none;
+}
+
+/* Ảnh đang gửi đã có trạng thái riêng từng ảnh (PhotoCell): bỏ vòng xoay chung của bong bóng */
+.bubble.is-uploading:has([data-upload])::after {
+  display: none;
+}
+
+/* Khung một ảnh trong tin; tin đang gửi: chờ lượt thì mờ, đang tải thì tối + vòng %, xong thì rõ */
+.photo-cell {
+  position: relative;
+}
+
+.bubble > .photo-cell {
+  width: fit-content;
+}
+
+.photo-cell img {
+  transition:
+    filter 0.2s,
+    opacity 0.2s;
+}
+
+.photo-cell[data-upload='waiting'] img {
+  filter: grayscale(0.4) brightness(0.7);
+  opacity: 0.55;
+}
+
+.photo-cell[data-upload='uploading'] img {
+  filter: brightness(0.55);
+}
+
+.photo-progress {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.photo-progress > * {
+  grid-area: 1 / 1;
+}
+
+.photo-progress-rail,
+.photo-progress-bar {
+  fill: none;
+  stroke-width: 3.5;
+}
+
+.photo-progress-rail {
+  stroke: rgb(255 255 255 / 0.3);
+}
+
+.photo-progress-bar {
+  stroke: #fff;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.2s linear;
+}
+
+.photo-progress-text {
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 }
 
 @keyframes send-spin {

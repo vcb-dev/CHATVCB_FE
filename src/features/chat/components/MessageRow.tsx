@@ -12,6 +12,8 @@ import { UserAvatar } from '@/components/UserAvatar';
 import type { ChatMessage, Room, RoomRead } from '@/types';
 import { isVoice } from '../utils/attachments';
 import { canEdit } from '../utils/edit';
+import { ownImageSrc } from '../utils/messageStore';
+import { imageUploadKey } from '../utils/uploadProgress';
 import type { Delivery } from '../utils/seen';
 import { chatImagesOf } from '@/features/gallery/utils/chatImages';
 import { canForward } from '../utils/forward';
@@ -22,6 +24,7 @@ import { googleDocIdFromUrl } from '@/features/docs/utils/googleLinks';
 import { DocLinkCard } from './DocLinkCard';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { MessageStatus, type MessageStatusKind } from './MessageStatus';
+import { PhotoCell } from './PhotoCell';
 import { PollCard } from './PollCard';
 import { RichBubble } from './RichBubble';
 import { ReactionPicker } from './ReactionPicker';
@@ -241,17 +244,27 @@ function MessageRowView(props: Props) {
                         <ImageAlbum
                           images={message.images ?? []}
                           onOpen={props.onMarkRead}
+                          uploadKey={sendState === 'sending' ? message.clientId : undefined}
                         />
                       ) : hasImage ? (
-                        <CopyableImage
-                          src={fileSrc(message.imageUrl as string)}
-                          alt=""
-                          className="chat-photo"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            props.onMarkRead();
-                          }}
-                        />
+                        <PhotoCell
+                          progressKey={
+                            // Chỉ ảnh chọn từ máy (blob) mới phải tải lên; GIF/ảnh từ bộ sưu tập giữ vòng xoay chung như cũ
+                            sendState === 'sending' && message.clientId && message.imageUrl?.startsWith('blob:')
+                              ? imageUploadKey(message.clientId, 0)
+                              : undefined
+                          }
+                        >
+                          <CopyableImage
+                            src={ownImageSrc(message.imageUrl as string)}
+                            alt=""
+                            className="chat-photo"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              props.onMarkRead();
+                            }}
+                          />
+                        </PhotoCell>
                       ) : null}
                       {hasFile ? (
                         isVoice(message) ? (

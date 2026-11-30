@@ -31,6 +31,7 @@ import { RichText } from './RichText';
 import { SeenAvatars } from './SeenAvatars';
 import { SeenBubble } from './SeenBubble';
 import { TaskCard } from './TaskCard';
+import { ReportCard } from '@/features/report/components/ReportCard';
 import { VoiceBubble } from './VoiceBubble';
 import { firstLink } from '../utils/format';
 import { inviteTokenOf } from '../utils/invite';
@@ -104,9 +105,10 @@ function MessageRowView(props: Props) {
   const isPoll = Boolean(message.poll && !message.recalled);
   const isRich = Boolean(message.rich && !message.recalled);
   const isTask = Boolean(message.task && !message.recalled);
-  const hasText = Boolean(message.content && !message.recalled) && !isPoll && !isRich && !isTask;
+  const isReport = Boolean(message.report && !message.recalled);
+  const hasText = Boolean(message.content && !message.recalled) && !isPoll && !isRich && !isTask && !isReport;
   const isCardTypeRich = Boolean(isRich && message.rich?.type !== 'sticker');
-  const hasCard = Boolean(isTask || isPoll || isCardTypeRich || (hasFile && !hasVoice));
+  const hasCard = Boolean(isTask || isPoll || isReport || isCardTypeRich || (hasFile && !hasVoice));
   const sticker =
     (!hasImage && !album && !hasFile && hasText && isStickerText(message.content)) ||
     message.rich?.type === 'sticker';
@@ -284,6 +286,8 @@ function MessageRowView(props: Props) {
                           canManage={Boolean(props.canManage)}
                           onUpdated={(m) => props.onMessageUpdated?.(m)}
                         />
+                      ) : isReport ? (
+                        <ReportCard message={message} userId={props.userId} />
                       ) : hasText ? (
                         <RichText
                           text={message.content}

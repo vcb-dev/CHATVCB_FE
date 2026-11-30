@@ -5,6 +5,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   FileOutlined,
+  FormOutlined,
   LinkOutlined,
   LogoutOutlined,
   PictureOutlined,
@@ -37,6 +38,7 @@ import { GroupRemindersCard } from './GroupRemindersCard';
 import { GroupTasksCard } from './GroupTasksCard';
 import { GroupNotesCard } from './GroupNotesCard';
 import { GroupMembersCard } from './GroupMembersCard';
+import { GroupReportsCard } from '@/features/report/components/GroupReportsCard';
 import type { ChatFile, ChatMessage, DirectoryUser, GalleryImage, Reminder, Room, RoomLink, RoomMember, RoomNote } from '@/types';
 
 const EMPTY_PHOTOS: GalleryImage[] = [];
@@ -142,6 +144,12 @@ export function GroupDrawer({
 
   const isCloud = room?.isCloud ?? false;
   const isGroup = !isCloud && (room?.type === 'group' || room?.kind === 'group');
+  const reportsQuery = useQuery({
+    queryKey: queryKeys.reportTemplates(roomKey),
+    queryFn: () => api.listReportTemplates(roomKey),
+    enabled: Boolean(room) && open && isGroup,
+  });
+  const reportCount = reportsQuery.data?.length ?? 0;
   const isSuggestMember = Boolean(
     isGroup &&
       room &&
@@ -481,22 +489,33 @@ export function GroupDrawer({
           {isGroup || !isCloud ? (
             <div className="group-section-group">
               {isGroup ? (
-                <InfoSection icon={<TeamOutlined />} title="Thành viên nhóm" count={members.length} defaultOpen>
-                  <GroupMembersCard
-                    key={room.id}
-                    room={room}
-                    members={members}
-                    currentUserId={currentUserId}
-                    addLabel={canAddMember ? (isSuggestMember ? 'Đề xuất thành viên' : 'Thêm thành viên') : null}
-                    onAdd={() => setAddMemberOpen(true)}
-                    onPick={(member) => {
-                      setNickUser(member);
-                      setNickValue(member.nickname || '');
-                    }}
-                    onMembersUpdated={onMembersUpdated}
-                    onRemove={handleRemoveMember}
-                  />
-                </InfoSection>
+                <>
+                  <InfoSection icon={<TeamOutlined />} title="Thành viên nhóm" count={members.length} defaultOpen>
+                    <GroupMembersCard
+                      key={room.id}
+                      room={room}
+                      members={members}
+                      currentUserId={currentUserId}
+                      addLabel={canAddMember ? (isSuggestMember ? 'Đề xuất thành viên' : 'Thêm thành viên') : null}
+                      onAdd={() => setAddMemberOpen(true)}
+                      onPick={(member) => {
+                        setNickUser(member);
+                        setNickValue(member.nickname || '');
+                      }}
+                      onMembersUpdated={onMembersUpdated}
+                      onRemove={handleRemoveMember}
+                    />
+                  </InfoSection>
+
+                  <InfoSection icon={<FormOutlined />} title="Báo cáo" count={reportCount} defaultOpen>
+                    <GroupReportsCard
+                      room={room}
+                      currentUserId={currentUserId}
+                      members={members}
+                      onJumpMessage={onJumpMessage}
+                    />
+                  </InfoSection>
+                </>
               ) : null}
 
               {!isCloud ? (

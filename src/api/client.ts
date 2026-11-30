@@ -47,6 +47,10 @@ import type {
   MyTasksQuery,
   PlannedTask,
   Reminder,
+  ReportAnswerValue,
+  ReportStats,
+  ReportTemplateInput,
+  ReportTemplateView,
   RichPayload,
   Room,
   RoomLink,
@@ -1181,6 +1185,57 @@ export const api = {
     return request<ChatMessage>(`/rooms/${roomId}/polls/${pollId}/close`, {
       method: "POST",
     });
+  },
+  listReportTemplates(roomId: string) {
+    return request<ReportTemplateView[]>(`/rooms/${roomId}/report-templates`);
+  },
+  createReportTemplate(roomId: string, input: ReportTemplateInput) {
+    return request<ReportTemplateView>(`/rooms/${roomId}/report-templates`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  updateReportTemplate(id: string, input: Partial<ReportTemplateInput>) {
+    return request<ReportTemplateView>(`/report-templates/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+  pauseReportTemplate(id: string) {
+    return request<ReportTemplateView>(`/report-templates/${id}/pause`, {
+      method: "POST",
+    });
+  },
+  resumeReportTemplate(id: string) {
+    return request<ReportTemplateView>(`/report-templates/${id}/resume`, {
+      method: "POST",
+    });
+  },
+  deleteReportTemplate(id: string) {
+    return request<{ ok: true }>(`/report-templates/${id}`, {
+      method: "DELETE",
+    });
+  },
+  /** Công khai trả thẻ chat; mẫu riêng tư trả { ok: true }. */
+  submitReport(id: string, answers: Record<string, ReportAnswerValue>) {
+    return request<ChatMessage | { ok: true }>(`/report-templates/${id}/submissions/me`, {
+      method: "PUT",
+      body: JSON.stringify({ answers }),
+    });
+  },
+  /** Đường dẫn tải Excel (đi qua api.download để kèm phiên đăng nhập). */
+  reportExportUrl(id: string, from: string, to: string) {
+    const query = new URLSearchParams({ from, to });
+    return `/report-templates/${id}/export?${query}`;
+  },
+  remindReport(id: string) {
+    return request<{ reminded: number }>(`/report-templates/${id}/remind`, {
+      method: "POST",
+    });
+  },
+  getReportStats(id: string, date?: string) {
+    const query = date ? `?date=${encodeURIComponent(date)}` : "";
+    return request<ReportStats>(`/report-templates/${id}/stats${query}`);
   },
   createTask(
     roomId: string,

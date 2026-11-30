@@ -1876,6 +1876,11 @@ button.app-menu-foot-item:hover {
   object-fit: cover;
 }
 
+.gif-grid img.gif-local {
+  object-fit: contain;
+  padding: 4px;
+}
+
 .gif-empty {
   color: var(--ui-text-2);
   font-size: 13px;

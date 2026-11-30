@@ -1,5 +1,17 @@
 /// <reference types="vite/client" />
 
+declare module 'virtual:local-gifs' {
+  export type LocalGifItem = {
+    id: string;
+    url: string;
+    preview: string;
+    name: string;
+    search: string;
+    local: true;
+  };
+  export const LOCAL_GIFS: readonly LocalGifItem[];
+}
+
 interface ImportMetaEnv {
   readonly VITE_APP_URL?: string;
   readonly VITE_WEB_URL?: string;

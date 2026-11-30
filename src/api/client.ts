@@ -160,6 +160,12 @@ export function fileSrc(url: string) {
   ) {
     return url;
   }
+  if (url.startsWith("/GIF/")) {
+    return `${import.meta.env.BASE_URL}${url.slice(1)}`;
+  }
+  if (url.startsWith("./GIF/")) {
+    return url;
+  }
   if (url.startsWith("/api/")) {
     return url;
   }

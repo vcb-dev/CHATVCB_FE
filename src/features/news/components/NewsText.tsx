@@ -5,7 +5,7 @@ export function NewsText({ text }: { text: string }) {
     <>
       {textParts(text).map((part, index) =>
         part.href ? (
-          <a key={index} href={part.href} title={part.href} target="_blank" rel="noreferrer">
+          <a key={index} href={part.href} target="_blank" rel="noreferrer">
             {part.text}
           </a>
         ) : (

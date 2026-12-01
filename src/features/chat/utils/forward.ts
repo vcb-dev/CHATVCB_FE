@@ -1,4 +1,5 @@
 import { uploadChatFile } from '@/api/chatFileUpload';
+import { uploadChatImage } from '@/api/chatImageUpload';
 import { api } from '@/api/client';
 import type { ChatMessage } from '@/types';
 import { isVoice } from './attachments';
@@ -37,7 +38,7 @@ export async function forwardMessage(message: ChatMessage, roomId: string): Prom
     } else {
       const blob = await api.download(message.imageUrl);
       const file = new File([blob], 'anh', { type: blob.type });
-      const res = await api.uploadImage(roomId, file);
+      const res = await uploadChatImage(roomId, file);
       imageId = res.id;
     }
   }

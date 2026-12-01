@@ -10,6 +10,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { useForm } from 'react-hook-form';
+import { uploadChatImage } from '@/api/chatImageUpload';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import type { ChatMessage, GalleryImage, PendingFile, PendingImage, RichPayload } from '@/types';
@@ -213,7 +214,7 @@ export function useComposer({
     try {
       const uploaded: GalleryImage[] = [];
       for (const file of files) {
-        uploaded.push(await api.uploadImage(roomId, file));
+        uploaded.push(await uploadChatImage(roomId, file));
       }
       setGallery((current) => [...uploaded, ...current]);
     } catch {

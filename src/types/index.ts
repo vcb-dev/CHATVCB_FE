@@ -278,6 +278,7 @@ export type ChatMessage = {
   rich?: RichPayload | null;
   type?: string;
   task?: MessageTask | null;
+  report?: MessageReport | null;
   createdAt: string;
   /** Mã máy gửi tự sinh; BE trả lại trong sự kiện socket `message` để thay đúng tin tạm. */
   clientId?: string;
@@ -933,4 +934,121 @@ export type UserUpdatedEvent = {
   id: string;
   name: string;
   avatarUrl: string;
+};
+
+export type ReportFieldType = 'text' | 'paragraph' | 'number' | 'single' | 'multi';
+
+export type ReportField = {
+  id: string;
+  type: ReportFieldType;
+  label: string;
+  required: boolean;
+  options?: string[];
+};
+
+export type ReportAnswerValue = string | number | string[];
+
+export type ReportAnswer = {
+  fieldId: string;
+  label: string;
+  type: ReportFieldType;
+  value: ReportAnswerValue;
+};
+
+export type ReportPeriod = 'daily' | 'weekly' | 'monthly';
+
+/** Quyền của người xem trên một mẫu báo cáo. */
+export type ReportAccess = {
+  manage: boolean;
+  remind: boolean;
+  export: boolean;
+};
+
+export type ReportToday = {
+  /** Khoá kỳ hiện tại (ngày đầu kỳ "YYYY-MM-DD"). */
+  date: string;
+  periodLabel: string;
+  dueAt: string;
+  requiredCount: number;
+  submittedCount: number;
+  mySubmission: {
+    id: string;
+    answers: ReportAnswer[];
+    late: boolean;
+    messageId: string | null;
+  } | null;
+  iMustSubmit: boolean;
+};
+
+export type ReportTemplateView = {
+  id: string;
+  roomId: string;
+  creatorId: string | null;
+  title: string;
+  fields: ReportField[];
+  period: ReportPeriod;
+  weekdays: number[];
+  monthDay: number | null;
+  dueTime: string;
+  remindBefore: number;
+  excludedUserIds: string[];
+  /** Có người nhận thì mẫu ở chế độ riêng tư. */
+  recipientIds: string[];
+  ccIds: string[];
+  pausedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  today: ReportToday | null;
+  nextDate: string | null;
+  access: ReportAccess;
+};
+
+export type ReportTemplateInput = {
+  title: string;
+  fields: ReportField[];
+  period?: ReportPeriod;
+  weekdays: number[];
+  monthDay?: number;
+  dueTime: string;
+  remindBefore: number;
+  excludedUserIds?: string[];
+  recipientIds?: string[];
+  ccIds?: string[];
+};
+
+export type ReportStats = {
+  /** Khoá kỳ chứa ngày được hỏi. */
+  date: string;
+  period: ReportPeriod;
+  periodLabel: string;
+  dueAt: string | null;
+  isReportDay: boolean;
+  submitted: {
+    userId: string;
+    name: string;
+    avatarUrl: string;
+    late: boolean;
+    submittedAt: string;
+    messageId: string | null;
+    /** null khi mẫu riêng tư và người xem không được đọc bài này. */
+    answers: ReportAnswer[] | null;
+  }[];
+  missing: {
+    userId: string;
+    name: string;
+    avatarUrl: string;
+  }[];
+};
+
+export type MessageReport = {
+  submissionId: string;
+  templateId: string;
+  title: string;
+  /** Khoá kỳ (ngày đầu kỳ). */
+  date: string;
+  period: ReportPeriod;
+  periodLabel: string;
+  late: boolean;
+  answers: ReportAnswer[];
+  updatedAt: string;
 };

@@ -1,8 +1,9 @@
 import { CloseOutlined, GifOutlined, SmileOutlined } from '@ant-design/icons';
 import { Button, Input, Tooltip } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { api } from '@/api/client';
+import { useMemo, useState } from 'react';
+import { LOCAL_GIFS } from 'virtual:local-gifs';
+import { api, fileSrc } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { EMOJIS } from '../utils/emojis';
@@ -11,9 +12,19 @@ import { StickerImage } from './StickerImage';
 
 type Tab = 'emoji' | 'sticker' | 'gif';
 
-type GifItem = { id: string; url: string; preview: string };
+type GifItem = { id: string; url: string; preview: string; name?: string; local?: true };
 
 const EMPTY_GIFS: GifItem[] = [];
+
+function normalizeGifQuery(text: string): string {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .trim();
+}
 
 const STICKERS = [
   '👍', '👎', '❤️', '😂', '😭', '😡', '😍', '🔥', '🎉', '🙏',
@@ -89,10 +100,19 @@ function StickerPanel({
     queryFn: () => api.gifs(gifQuery),
     enabled: tab === 'gif',
   });
-  const gifs = gifResult.data ?? EMPTY_GIFS;
+  const localGifs = useMemo<readonly GifItem[]>(() => {
+    const normalized = normalizeGifQuery(query);
+    if (!normalized) {
+      return LOCAL_GIFS;
+    }
+    const tokens = normalized.split(/\s+/).filter(Boolean);
+    return LOCAL_GIFS.filter((item) => tokens.every((token) => item.search.includes(token)));
+  }, [query]);
+  const remoteGifs: readonly GifItem[] = gifResult.data ?? EMPTY_GIFS;
+  const gifs = useMemo<GifItem[]>(() => [...localGifs, ...remoteGifs], [localGifs, remoteGifs]);
   const gifError = gifResult.isError
     ? 'Không tải được GIF.'
-    : gifResult.data && !gifResult.data.length
+    : gifResult.data && !gifs.length
       ? 'Không có GIF. Bạn vẫn gửi được file GIF từ máy.'
       : '';
 
@@ -144,15 +164,26 @@ function StickerPanel({
         <div className="gif-box">
           <Input
             allowClear
-            placeholder="Search KLIPY"
+            placeholder="Tìm GIF..."
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
           {gifs.length ? (
             <div className="gif-grid">
               {gifs.map((item) => (
-                <button key={item.id} type="button" onClick={() => onGif(item.url)}>
-                  <img src={item.preview} alt="" />
+                <button
+                  key={item.id}
+                  type="button"
+                  title={item.name}
+                  onClick={() => onGif(item.url)}
+                >
+                  <img
+                    src={item.local ? fileSrc(item.preview) : item.preview}
+                    alt={item.name ?? ''}
+                    className={item.local ? 'gif-local' : undefined}
+                    loading="lazy"
+                    decoding="async"
+                  />
                 </button>
               ))}
             </div>

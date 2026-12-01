@@ -1,20 +1,23 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { api, fileSrc } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
+import { CHAT_SENT_IMAGE_BLOB_LIMIT } from '@/lib/chatUploadConstants';
 import type { ChatMessage } from '@/types';
 import {
   isTemp,
   mergeLatest,
   receiveMessage,
   reconcileTemps,
+  sentImageAliases,
   settleTemp,
   type MessagesCache,
 } from './messageCache';
 import { dropEntry, entriesIn } from './outbox';
+import { thumbUrlOf } from './photoThumb';
+import { clearImageProgress } from './uploadProgress';
 
 /** Cache tin của phòng không còn ai xem được giữ 30 phút rồi tự xóa. */
 export const MESSAGES_GC_MS = 30 * 60_000;
-const IMAGE_SWAP_WAIT_MS = 3000;
 
 // Tin socket tới phòng đang mở trong lúc phòng chưa có cache (lần mở đầu còn đang tải)
 const early = new Map<string, ChatMessage[]>();
@@ -71,37 +74,48 @@ export function releaseBlobs(clientId: string) {
     URL.revokeObjectURL(url);
   }
   tempBlobs.delete(clientId);
+  clearImageProgress(clientId);
 }
 
-function imageUrlsOf(message: ChatMessage): string[] {
-  if (message.images?.length) {
-    return message.images.map((image) => image.url);
+/** URL thật → blob của ảnh mình vừa gửi trong phiên này, để không tải lại chính ảnh đó. Thêm sau ở cuối (Map giữ thứ tự) */
+const sentBlobs = new Map<string, string>();
+
+/** src để vẽ ảnh trong khung tin: ảnh mình vừa gửi thì dùng luôn blob đã có trong máy */
+export function ownImageSrc(url: string): string {
+  return sentBlobs.get(url) ?? fileSrc(url);
+}
+
+/** src ảnh nhỏ cho dải/lưới ảnh của phòng: ảnh mình vừa gửi vẫn dùng blob, còn lại dùng ảnh nhỏ nếu có */
+export function photoThumbSrc(url: string): string {
+  return sentBlobs.get(url) ?? fileSrc(thumbUrlOf(url) ?? url);
+}
+
+/** Giữ blob của ảnh vừa gửi (bỏ khỏi danh sách sẽ giải phóng); quá CHAT_SENT_IMAGE_BLOB_LIMIT thì trả blob cũ nhất về URL thật */
+function keepSentBlobs(clientId: string, pairs: [string, string][]) {
+  const kept = new Set(pairs.map(([, blob]) => blob));
+  tempBlobs.set(clientId, (tempBlobs.get(clientId) ?? []).filter((blob) => !kept.has(blob)));
+  for (const [url, blob] of pairs) {
+    sentBlobs.set(url, blob);
   }
-  return message.imageUrl ? [message.imageUrl] : [];
+  for (const [url, blob] of sentBlobs) {
+    if (sentBlobs.size <= CHAT_SENT_IMAGE_BLOB_LIMIT) {
+      break;
+    }
+    sentBlobs.delete(url);
+    URL.revokeObjectURL(blob);
+  }
 }
 
-/** Chờ ảnh thật giải mã xong (tối đa 3 giây) để thay blob mà ảnh không nháy trắng. */
-function preloadImages(urls: string[]): Promise<unknown> {
-  const decoded = Promise.all(
-    urls.map((url) => {
-      const img = new Image();
-      img.src = fileSrc(url);
-      return img.decode().catch(() => undefined);
-    }),
-  );
-  return Promise.race([
-    decoded,
-    new Promise((resolve) => window.setTimeout(resolve, IMAGE_SWAP_WAIT_MS)),
-  ]);
-}
-
-/** Thay tin tạm bằng tin thật; POST và socket cùng gọi được, bên nào xong trước thì thắng. */
-export async function settleSent(queryClient: QueryClient, clientId: string, real: ChatMessage) {
+/**
+ * Thay tin tạm bằng tin thật ngay, không chờ tải lại ảnh: ảnh của tin vẫn vẽ bằng blob cũ (ownImageSrc) nên không nháy.
+ * POST và socket cùng gọi được, bên nào xong trước thì thắng.
+ */
+export function settleSent(queryClient: QueryClient, clientId: string, real: ChatMessage) {
   const temp = getMessages(queryClient, real.roomId)?.items.find(
     (item) => isTemp(item) && item.clientId === clientId,
   );
-  if (temp && imageUrlsOf(temp).length) {
-    await preloadImages(imageUrlsOf(real));
+  if (temp) {
+    keepSentBlobs(clientId, sentImageAliases(temp, real));
   }
   updateMessages(queryClient, real.roomId, (cache) => settleTemp(cache, clientId, real));
   releaseBlobs(clientId);

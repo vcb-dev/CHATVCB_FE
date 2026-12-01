@@ -2,6 +2,16 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('chatvcb', {
   isElectron: true,
+  /** Album: chọn thư mục một lần; trả { token, name } hoặc null nếu huỷ (saveFolder.cjs) */
+  pickSaveFolder(message) {
+    return ipcRenderer.invoke('chatvcb:pick-save-folder', String(message ?? ''));
+  },
+  saveToFolder(token, filename, bytes) {
+    return ipcRenderer.invoke('chatvcb:save-to-folder', token, filename, bytes);
+  },
+  releaseSaveFolder(token) {
+    ipcRenderer.send('chatvcb:release-save-folder', token);
+  },
   notify(payload) {
     ipcRenderer.send('chatvcb:notify', payload);
   },

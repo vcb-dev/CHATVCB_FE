@@ -1,7 +1,8 @@
-import { CopyOutlined } from '@ant-design/icons';
+import { CopyOutlined, DownloadOutlined } from '@ant-design/icons';
 import { Image, message as antMessage, type ImageProps } from 'antd';
 import { cloneElement, type ReactElement, type ReactNode } from 'react';
 import { copyImage } from '@/lib/clipboard';
+import { saveImage } from '@/lib/saveImage';
 
 async function copyWithToast(src: string) {
   try {
@@ -12,27 +13,42 @@ async function copyWithToast(src: string) {
   }
 }
 
-function copyAction(src: string) {
-  return (original: ReactElement) => {
-    const { className, children } = original.props as { className: string; children: ReactNode };
-    const actionCls = `${className.split(' ')[0]}-action`;
-    return cloneElement(
-      original,
-      undefined,
-      children,
-      <button
-        key="copy"
-        type="button"
-        className={`${actionCls} ${actionCls}-copy`}
-        aria-label="copy"
-        onClick={() => void copyWithToast(src)}
-      >
-        <CopyOutlined />
-      </button>,
-    );
-  };
+/**
+ * Thêm nút Sao chép + Tải về vào thanh công cụ khi phóng to ảnh. `info.image.url` là ảnh đang xem
+ * (ảnh đầy đủ `previewSrc` nếu có, trong album là ảnh hiện tại), nên dùng được cho cả `Image` lẫn `Image.PreviewGroup`
+ */
+export function imageActionsRender(original: ReactElement, info: { image: { url: string } }) {
+  const { className, children } = original.props as { className: string; children: ReactNode };
+  const actionCls = `${className.split(' ')[0]}-action`;
+  const src = info.image.url;
+  return cloneElement(
+    original,
+    undefined,
+    children,
+    <button
+      key="copy"
+      type="button"
+      className={`${actionCls} ${actionCls}-copy`}
+      aria-label="Sao chép ảnh"
+      title="Sao chép ảnh"
+      onClick={() => void copyWithToast(src)}
+    >
+      <CopyOutlined />
+    </button>,
+    <button
+      key="download"
+      type="button"
+      className={`${actionCls} ${actionCls}-download`}
+      aria-label="Tải ảnh về"
+      title="Tải ảnh về"
+      onClick={() => void saveImage(src)}
+    >
+      <DownloadOutlined />
+    </button>,
+  );
 }
 
-export function CopyableImage(props: ImageProps & { src: string }) {
-  return <Image {...props} preview={{ actionsRender: copyAction(props.src) }} />;
+/** `previewSrc`: ảnh đầy đủ khi phóng to (và để sao chép/tải về), còn `src` có thể là ảnh nhỏ cho lưới */
+export function CopyableImage({ previewSrc, ...props }: ImageProps & { src: string; previewSrc?: string }) {
+  return <Image {...props} preview={{ src: previewSrc, actionsRender: imageActionsRender }} />;
 }

@@ -35,6 +35,7 @@ import { ComposerToolsMenu } from './ComposerToolsMenu';
 import { MentionOption } from './MentionOption';
 import { PendingFiles } from './PendingFiles';
 import { PendingPreviews } from './PendingPreviews';
+import { PhotoThumb } from './PhotoThumb';
 import { StickerButton } from './StickerButton';
 import { VoiceRecorderBar } from './VoiceRecorderBar';
 
@@ -230,6 +231,11 @@ export function Composer(props: {
         </div>
       ) : replyTo ? (
         <div className="reply-bar">
+          {!replyTo.recalled && replyTo.imageUrl ? (
+            <span className="reply-bar-thumb">
+              <PhotoThumb url={replyTo.imageUrl} alt="Ảnh được trả lời" />
+            </span>
+          ) : null}
           <div>
             <strong>Trả lời {replyTo.authorName}</strong>
             <span>

@@ -2,7 +2,6 @@ import { Fragment, type ReactNode, useMemo } from 'react';
 import { parseRichText } from '../utils/format';
 import { AGENT_HANDLE, splitMentions } from '../utils/mentions';
 import { inviteTokenOf } from '../utils/invite';
-import { shortLinkLabel } from '@/lib/links';
 import type { RichInline } from '@/types';
 
 function renderInline(
@@ -65,7 +64,6 @@ function renderInline(
         <a
           key={key}
           href={node.url}
-          title={node.url}
           target="_blank"
           rel="noreferrer"
           onClick={(e) => {
@@ -78,8 +76,7 @@ function renderInline(
             }
           }}
         >
-          {/* Chỉ rút gọn chữ hiện ra; bấm vẫn mở đúng link gốc */}
-          {shortLinkLabel(node.url)}
+          {node.url}
         </a>
       );
     }

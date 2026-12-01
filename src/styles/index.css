@@ -5204,12 +5204,9 @@ button.app-menu-foot-item:hover {
   margin: 4px 0;
 }
 
-/* Link đã rút gọn (shortLinkLabel ≤ 50 ký tự): xuống dòng ở chỗ tự nhiên (sau "-") trước,
-   chỉ bẻ giữa chữ khi hết cách — break-all cũ cắt "playgroun|d" */
 .rich-text a {
   color: #0084ff;
-  word-break: normal;
-  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .row.mine .bubble a:not(.link-card):not(.file-card),

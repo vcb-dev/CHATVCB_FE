@@ -1,6 +1,7 @@
 const {
   app,
   BrowserWindow,
+  dialog,
   Notification,
   ipcMain,
   nativeTheme,
@@ -176,6 +177,9 @@ function watchAway() {
 ipcMain.on('chatvcb:away', (event) => {
   event.returnValue = away;
 });
+
+// "Lưu N ảnh về máy" của album: hỏi thư mục một lần rồi lưu hết vào đó
+require('./saveFolder.cjs').registerSaveFolderIpc({ ipcMain, dialog, BrowserWindow });
 
 // Số cuộc trò chuyện chưa đọc lên icon Dock (macOS) như Messenger
 ipcMain.on('chatvcb:badge', (_event, count) => {

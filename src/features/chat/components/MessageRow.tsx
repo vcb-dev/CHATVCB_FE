@@ -11,12 +11,10 @@ import { CopyableImage } from '@/components/CopyableImage';
 import { UserAvatar } from '@/components/UserAvatar';
 import type { ChatMessage, Room, RoomRead } from '@/types';
 import { isVoice } from '../utils/attachments';
-import { canEdit } from '../utils/edit';
+import { messageMenuItems } from '../utils/messageMenu';
 import { ownImageSrc } from '../utils/messageStore';
 import { imageUploadKey } from '../utils/uploadProgress';
 import type { Delivery } from '../utils/seen';
-import { chatImagesOf } from '@/features/gallery/utils/chatImages';
-import { canForward } from '../utils/forward';
 import { isStickerText } from '../utils/stickers';
 import { FileCard } from './FileCard';
 import { ImageAlbum } from './ImageAlbum';
@@ -60,9 +58,6 @@ type Props = {
   /** Hộp "Đã đọc | Chưa đọc" của tin này đang mở. */
   readOpen?: boolean;
   onOpenReceipt?: (message: ChatMessage, anchor: HTMLElement) => void;
-  /** Màn cảm ứng: đang mở thanh cảm xúc/thao tác cho tin này. */
-  barOpen?: boolean;
-  onToggleBar?: (id: string) => void;
   canSaveToCloud?: boolean;
   canPin?: boolean;
   canManage?: boolean;
@@ -96,7 +91,6 @@ function MessageRowView(props: Props) {
     last ? 'last' : '',
     agent ? 'agent' : '',
     props.tagged ? 'tagged' : '',
-    props.barOpen ? 'bar-open' : '',
     sendState ? `send-${sendState}` : '',
   ]
     .filter(Boolean)
@@ -118,58 +112,19 @@ function MessageRowView(props: Props) {
   const link = !isPoll && hasText && !hasImage && !album && !hasFile && !sticker ? firstLink(message.content) : null;
   const previewLink = link && !inviteTokenOf(link) ? link : null;
   const menuProps: MenuProps = {
-    items: [
-      {
-        key: 'reply',
-        label: 'Trả lời tin nhắn',
-        disabled: message.recalled,
-      },
-      ...(canForward(message) ? [{ key: 'forward', label: 'Chuyển tiếp' }] : []),
-      ...(props.canSaveToCloud && canForward(message)
-        ? [{ key: 'saveCloud', label: 'Lưu vào Cloud' }]
-        : []),
-      ...(chatImagesOf(message).length
-        ? [{ key: 'shareLibrary', label: 'Đưa lên thư viện' }]
-        : []),
-      ...(hasText ? [{ key: 'copy', label: 'Sao chép tin nhắn' }] : []),
-      ...(canEdit(message, props.userId) ? [{ key: 'edit', label: 'Sửa tin nhắn' }] : []),
-      ...(hasImage ? [{ key: 'copyImage', label: 'Sao chép ảnh' }] : []),
-      ...(props.canPin !== false
-        ? [
-            {
-              key: 'pin',
-              label: message.pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn',
-              disabled: message.recalled,
-            },
-          ]
-        : []),
-      ...(message.recalled ? [] : [{ key: 'select', label: 'Chọn nhiều tin' }]),
-      { key: 'delete', label: 'Xóa tin nhắn' },
-      ...(mine && !message.recalled
-        ? [{ key: 'recall', label: 'Thu hồi tin nhắn', danger: true }]
-        : []),
-    ],
+    items: messageMenuItems(message, {
+      userId: props.userId,
+      mine,
+      canSaveToCloud: props.canSaveToCloud,
+      canPin: props.canPin,
+    }),
     onClick: ({ key }) => {
-      props.onToggleBar?.('');
       void props.onAction(key, message);
     },
   };
   return (
-    <div
-      id={`msg-${message.id}`}
-      className={cls}
-      onClick={(e) => {
-        props.onMarkRead();
-        if (sendState) {
-          return;
-        }
-        const target = e.target as Element | null;
-        if (target?.closest('a, button, input, textarea, [role="button"], .msg-hover-bar, .react-summary')) {
-          return;
-        }
-        props.onToggleBar?.(message.id);
-      }}
-    >
+    // Màn cảm ứng không có hover: vuốt phải để trả lời và nhấn giữ để mở bảng thao tác (useMessageGestures ở MessageList)
+    <div id={`msg-${message.id}`} className={cls} onClick={() => props.onMarkRead()}>
       <span className="avatar-spacer" />
       <div className="stack">
         {props.showName ? (
@@ -343,7 +298,6 @@ function MessageRowView(props: Props) {
                     .filter((r) => r.userIds.includes(props.userId))
                     .map((r) => r.emoji)}
                   onPick={(emoji) => {
-                    props.onToggleBar?.('');
                     void props.onReact(message, emoji);
                   }}
                 />
@@ -355,7 +309,6 @@ function MessageRowView(props: Props) {
                   aria-label="Trả lời"
                   title="Trả lời"
                   onClick={() => {
-                    props.onToggleBar?.('');
                     void props.onAction('reply', message);
                   }}
                 />

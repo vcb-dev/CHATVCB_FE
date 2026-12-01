@@ -1,14 +1,18 @@
 import { RobotOutlined } from '@ant-design/icons';
 import { Avatar, Checkbox, Popover } from 'antd';
-import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { ChatMessage, Room, RoomMember, RoomRead } from '@/types';
+import { useBackClose } from '../hooks/useBackClose';
+import { useMessageGestures } from '../hooks/useMessageGestures';
 import { useOnline } from '../hooks/useOutbox';
 import { isTemp } from '../utils/messageCache';
+import { messageMenuItems } from '../utils/messageMenu';
 import { isSelectable } from '../utils/selection';
 import { mentionsUser } from '../utils/mentions';
 import { buildSeen } from '../utils/seen';
 import { sameDay } from '../utils/format';
 import { DateDivider } from './DateDivider';
+import { MessageActionSheet } from './MessageActionSheet';
 import { MessageRow } from './MessageRow';
 import { ReadReceiptList } from './ReadReceiptList';
 import { SystemNotice } from './SystemNotice';
@@ -92,8 +96,8 @@ export function MessageList(props: {
     id: string;
     rect: { left: number; top: number; width: number; height: number };
   } | null>(null);
-  // Màn cảm ứng: chạm tin để bật/tắt thanh cảm xúc/thao tác thay cho :hover (tránh WebKit nuốt chạm đầu)
-  const [activeBarId, setActiveBarId] = useState<string | null>(null);
+  // Màn cảm ứng không có hover: nhấn giữ một tin mở bảng thao tác dưới đáy (như app điện thoại)
+  const [sheet, setSheet] = useState<{ id: string; row: HTMLElement } | null>(null);
   const openReceipt = useMemo(
     () => (message: ChatMessage, anchor: HTMLElement) => {
       const { left, top, width, height } = anchor.getBoundingClientRect();
@@ -101,42 +105,45 @@ export function MessageList(props: {
     },
     [],
   );
-  const toggleBar = useMemo(
-    () => (id: string) => {
-      if (!id) {
-        setActiveBarId(null);
-        return;
-      }
-      // Đúng điều kiện ngược với CSS `.row:hover .msg-hover-bar`: máy có chuột thì đã có hover, chạm chỉ dùng khi không có
-      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-        return;
-      }
-      setActiveBarId((cur) => (cur === id ? null : id));
+  const findMessage = (id: string) => latest.current.messages.find((item) => item.id === id);
+  const { canTap } = useMessageGestures(props.listRef, {
+    enabled: !props.selecting && !props.loading,
+    canReply: (id) => {
+      const message = findMessage(id);
+      return Boolean(message && !message.recalled);
     },
-    [],
-  );
+    onSwipeReply: (id) => {
+      const message = findMessage(id);
+      if (message) {
+        handlers.onMarkRead();
+        void handlers.onAction('reply', message);
+      }
+    },
+    onLongPress: (id, row) => {
+      handlers.onMarkRead();
+      setReceiptAt(null);
+      setSheet({ id, row });
+    },
+  });
+  const closeSheet = useCallback(() => setSheet(null), []);
+  // Back của điện thoại đóng bảng thay vì rời phòng
+  useBackClose(Boolean(sheet), closeSheet);
   useEffect(() => {
     setReceiptAt(null);
-    setActiveBarId(null);
+    setSheet(null);
   }, [props.loading]);
   const openedMessage = receiptAt ? messages.find((item) => item.id === receiptAt.id) : undefined;
   const openedReceipt = openedMessage ? seen.receiptOf(openedMessage) : null;
+  // Tin bị xoá / thu hồi khỏi danh sách trong lúc bảng đang mở thì bảng tự đóng
+  const sheetMessage = sheet ? messages.find((item) => item.id === sheet.id) : undefined;
 
   return (
     <div
       className="messages"
       ref={props.listRef}
-      onClick={(e) => {
-        if (activeBarId && e.target === e.currentTarget) {
-          setActiveBarId(null);
-        }
-      }}
       onScroll={(e) => {
         if (receiptAt) {
           setReceiptAt(null);
-        }
-        if (activeBarId) {
-          setActiveBarId(null);
         }
         if (e.currentTarget.scrollTop < 40) {
           void props.onLoadOlder();
@@ -190,8 +197,6 @@ export function MessageList(props: {
             readTotal={receipt ? receipt.read.length + receipt.unread.length : undefined}
             readOpen={receiptAt?.id === message.id}
             onOpenReceipt={openReceipt}
-            barOpen={activeBarId === message.id}
-            onToggleBar={toggleBar}
             canSaveToCloud={props.canSaveToCloud}
             canPin={props.canPin}
             canManage={props.canManage}
@@ -245,6 +250,31 @@ export function MessageList(props: {
             }}
           />
         </Popover>
+      ) : null}
+      {sheet && sheetMessage ? (
+        <MessageActionSheet
+          row={sheet.row}
+          items={messageMenuItems(sheetMessage, {
+            userId,
+            mine: sheetMessage.userId === userId,
+            canSaveToCloud: props.canSaveToCloud,
+            canPin: props.canPin,
+          })}
+          canReact={!sheetMessage.recalled}
+          myReactions={sheetMessage.reactions
+            .filter((r) => r.userIds.includes(userId))
+            .map((r) => r.emoji)}
+          canTap={canTap}
+          onReact={(emoji) => {
+            closeSheet();
+            void handlers.onReact(sheetMessage, emoji);
+          }}
+          onAction={(key) => {
+            closeSheet();
+            void handlers.onAction(key, sheetMessage);
+          }}
+          onClose={closeSheet}
+        />
       ) : null}
       {props.pending ? (
         <div className="row theirs agent">

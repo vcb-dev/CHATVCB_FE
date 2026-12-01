@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { Image } from 'antd';
+import { imageActionsRender } from '@/components/CopyableImage';
 import { ownImageSrc } from '../utils/messageStore';
 import { imageUploadKey } from '../utils/uploadProgress';
 import { PhotoCell } from './PhotoCell';
@@ -16,7 +17,7 @@ export function ImageAlbum({ images, onOpen, uploadKey }: Props) {
 
   return (
     <div className={`image-album cols-${cols}`}>
-      <Image.PreviewGroup>
+      <Image.PreviewGroup preview={{ actionsRender: imageActionsRender }}>
         {images.map((img, index) => (
           <PhotoCell key={img.id} progressKey={uploadKey ? imageUploadKey(uploadKey, index) : undefined}>
             <Image

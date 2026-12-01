@@ -25,6 +25,11 @@ interface ImportMeta {
 interface Window {
   chatvcb?: {
     isElectron?: boolean;
+    /** Lưu album: chọn thư mục một lần (null = huỷ), lưu từng ảnh vào đó, xong thì trả mã; app cài từ bản cũ không có các hàm này */
+    pickSaveFolder?: (message: string) => Promise<{ token: string; name: string } | null>;
+    /** Trả tên tệp thật đã lưu (trùng tên thì có thêm " (1)") */
+    saveToFolder?: (token: string, filename: string, bytes: Uint8Array) => Promise<string>;
+    releaseSaveFolder?: (token: string) => void;
     notify?: (payload: {
       title: string;
       body: string;

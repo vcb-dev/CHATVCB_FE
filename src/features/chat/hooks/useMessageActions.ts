@@ -1,7 +1,9 @@
 import { Modal, message as antMessage } from 'antd';
 import type { Dispatch, SetStateAction } from 'react';
 import { api, fileSrc } from '@/api/client';
+import { savableImageUrls } from '@/features/gallery/utils/chatImages';
 import { copyImage, copyText } from '@/lib/clipboard';
+import { saveImages } from '@/lib/saveImage';
 import type { ChatMessage } from '@/types';
 import { forwardMessage } from '../utils/forward';
 
@@ -56,6 +58,10 @@ export function useMessageActions({
     }
     if (key === 'shareLibrary') {
       onShareToLibrary(message);
+      return;
+    }
+    if (key === 'saveImages') {
+      await saveImages(savableImageUrls(message));
       return;
     }
     if (key === 'edit') {

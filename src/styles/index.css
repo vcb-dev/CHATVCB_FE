@@ -3479,11 +3479,258 @@ button.app-menu-foot-item:hover {
   }
 }
 
-.row.bar-open .msg-hover-bar,
 .row:focus-within .msg-hover-bar,
 .msg-hover-bar:has(.ant-dropdown-open, .ant-popover-open) {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* Màn cảm ứng (điện thoại, PWA): thao tác qua vuốt phải để trả lời và nhấn giữ mở bảng (useMessageGestures),
+   nên không cần thanh hover; tắt bôi chọn chữ / kính lúp / menu "Lưu ảnh" của hệ thống khi nhấn giữ */
+@media (hover: none) {
+  .msg-hover-bar {
+    display: none;
+  }
+
+  .messages .row {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* Chỉ cho trình duyệt cuộn dọc khi ngón tay đặt trên tin: kéo ngang là việc của cử chỉ vuốt trả lời */
+.messages .row {
+  touch-action: pan-y;
+}
+
+.row.swiping {
+  position: relative;
+  transform: translateX(var(--swipe-x, 0px));
+}
+
+.row.swipe-back {
+  transition: transform 0.18s ease-out;
+}
+
+/* Mũi tên ↩ hiện dần bên trái tin khi kéo, đậm lên khi qua ngưỡng trả lời */
+.row.swiping::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -40px;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 50%;
+  background: var(--ui-bg-muted)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14 4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 0 1 0 11H11'/%3E%3C/svg%3E")
+    center / 17px no-repeat;
+  opacity: var(--swipe-p, 0);
+  transform: scale(calc(0.6 + var(--swipe-p, 0) * 0.4));
+}
+
+.row.swipe-ready::before {
+  background-color: var(--ui-primary-soft);
+}
+
+/* Bảng nhấn giữ tin (MessageActionSheet): nền mờ, bong bóng nổi + hàng cảm xúc, danh sách thao tác trượt lên */
+.msg-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.msg-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.42);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  touch-action: none;
+  animation: msg-sheet-fade 0.16s ease-out;
+}
+
+.msg-sheet-focus {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 0;
+  padding: 0 16px 12px;
+  touch-action: none;
+  animation: msg-sheet-pop 0.18s ease-out;
+}
+
+.msg-sheet-focus.mine {
+  align-items: flex-end;
+}
+
+.msg-sheet-reactions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: var(--ui-bg-panel);
+  box-shadow: var(--ui-shadow-float);
+}
+
+.msg-sheet-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ui-text-2);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease;
+}
+
+.msg-sheet-emoji:active {
+  transform: scale(1.18);
+}
+
+.msg-sheet-emoji.picked {
+  background: var(--ui-primary-soft);
+}
+
+.msg-sheet-emoji.more {
+  width: 34px;
+  height: 34px;
+  margin-left: 2px;
+  background: var(--ui-bg-muted);
+  font-size: 15px;
+}
+
+/* Bản sao bong bóng: lớp .row (mine/theirs…) cho đúng màu, cao quá thì cắt bớt */
+.msg-sheet-preview.row {
+  max-width: 100%;
+  max-height: 36vh;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.msg-sheet-preview .bubble {
+  max-width: 100%;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.22);
+}
+
+.msg-sheet-panel {
+  position: relative;
+  max-height: 52vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: var(--ui-bg-panel);
+  box-shadow: 0 -4px 24px rgba(16, 24, 40, 0.14);
+  animation: msg-sheet-up 0.2s ease-out;
+}
+
+.msg-sheet-panel::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 6px;
+  border-radius: 2px;
+  background: var(--ui-border-strong);
+}
+
+.msg-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.msg-sheet-item:active:not(:disabled) {
+  background: var(--ui-bg-hover);
+}
+
+.msg-sheet-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.msg-sheet-item.danger {
+  color: var(--ui-danger);
+}
+
+.msg-sheet-icon {
+  display: inline-flex;
+  justify-content: center;
+  width: 22px;
+  color: var(--ui-text-2);
+  font-size: 18px;
+}
+
+.msg-sheet-item.danger .msg-sheet-icon {
+  color: inherit;
+}
+
+.msg-sheet-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 4px;
+  padding: 4px 12px;
+}
+
+/* Máy tính bảng: bảng gọn giữa màn thay vì trải hết bề ngang */
+@media (min-width: 640px) {
+  .msg-sheet-focus,
+  .msg-sheet-panel {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  .msg-sheet-panel {
+    margin-bottom: 16px;
+    border-radius: 18px;
+  }
+}
+
+@keyframes msg-sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes msg-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes msg-sheet-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 
 @media (hover: none) {
@@ -3502,7 +3749,6 @@ button.app-menu-foot-item:hover {
     z-index: 3;
   }
 
-  .row.bar-open .bubble-wrap,
   .row:focus-within .bubble-wrap {
     z-index: 2;
   }
@@ -3567,7 +3813,6 @@ button.app-menu-foot-item:hover {
     right: 0;
   }
 
-  .row.bar-open .bubble-wrap,
   .row:focus-within .bubble-wrap {
     z-index: 2;
   }

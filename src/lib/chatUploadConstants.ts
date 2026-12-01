@@ -22,3 +22,16 @@ export const CHAT_SENT_IMAGE_BLOB_LIMIT = 60;
 
 // Transform ảnh nhỏ 400 px cho ảnh chat cũ trên Cloudinary; khớp CloudinaryService.thumbnailUrl ở BE (ảnh nhỏ Thư viện)
 export const CHAT_THUMB_CLOUDINARY_TRANSFORM = 'c_fill,f_auto,g_auto,h_400,q_auto,w_400';
+
+// Tải ảnh chat về máy: ảnh chat không lưu tên gốc nên đặt tên `<tiền tố>-YYYYMMDD-HHmmss.<đuôi>`
+export const SAVED_IMAGE_PREFIX = 'chatvcb';
+
+// Đuôi tệp theo mime của ảnh tải về; mime lạ (vd. application/octet-stream) thì dùng SAVED_IMAGE_DEFAULT_EXT
+export const SAVED_IMAGE_EXT: Readonly<Record<string, string>> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+};
+
+export const SAVED_IMAGE_DEFAULT_EXT = 'jpg';

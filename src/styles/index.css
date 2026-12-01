@@ -2177,6 +2177,29 @@ button.app-menu-foot-item:hover {
   text-overflow: ellipsis;
 }
 
+/* Trả lời tin ảnh: ảnh mờ thay chữ "[Ảnh]", bong bóng trả lời đè lên mép dưới như khung chữ */
+.reply-quote-image {
+  display: block;
+  width: 112px;
+  height: 112px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--ui-quote-bg);
+}
+
+.reply-quote-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+}
+
+.reply-quote:hover .reply-quote-image img {
+  opacity: 0.7;
+}
+
 .recalled-text {
   font-style: italic;
   opacity: 0.8;
@@ -2269,6 +2292,26 @@ button.app-menu-foot-item:hover {
 .reply-bar span {
   color: var(--ui-text-2);
   font-size: 12px;
+}
+
+.reply-bar .reply-bar-thumb {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ui-quote-bg);
+}
+
+.reply-bar-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.reply-bar-thumb + div {
+  flex: 1;
 }
 
 .group-pane {

@@ -23,6 +23,7 @@ import { DocLinkCard } from './DocLinkCard';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { MessageStatus, type MessageStatusKind } from './MessageStatus';
 import { PhotoCell } from './PhotoCell';
+import { PhotoThumb } from './PhotoThumb';
 import { PollCard } from './PollCard';
 import { RichBubble } from './RichBubble';
 import { ReactionPicker } from './ReactionPicker';
@@ -141,15 +142,21 @@ function MessageRowView(props: Props) {
             }}
           >
             <span className="reply-quote-head">↩ Trả lời {message.replyTo.authorName}</span>
-            <span className="reply-quote-body">
-              {message.replyTo.recalled
-                ? 'Tin nhắn đã được thu hồi'
-                : message.replyTo.content ||
-                  (message.replyTo.fileName
-                    ? `[Tệp] ${message.replyTo.fileName}`
-                    : '') ||
-                  (message.replyTo.imageUrl ? '[Ảnh]' : '')}
-            </span>
+            {!message.replyTo.recalled && message.replyTo.imageUrl ? (
+              // Trả lời tin ảnh (album thì ảnh đầu): hiện ảnh mờ thay chữ "[Ảnh]", kiểu Zalo
+              <span className="reply-quote-image" title={message.replyTo.content || undefined}>
+                <PhotoThumb url={message.replyTo.imageUrl} alt="Ảnh được trả lời" />
+              </span>
+            ) : (
+              <span className="reply-quote-body">
+                {message.replyTo.recalled
+                  ? 'Tin nhắn đã được thu hồi'
+                  : message.replyTo.content ||
+                    (message.replyTo.fileName
+                      ? `[Tệp] ${message.replyTo.fileName}`
+                      : '')}
+              </span>
+            )}
           </button>
         ) : null}
         <div className="bubble-wrap">

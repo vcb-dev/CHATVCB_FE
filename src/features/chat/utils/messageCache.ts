@@ -105,6 +105,29 @@ export function settleTemp(cache: MessagesCache, clientId: string, real: ChatMes
   return { ...cache, items: sortMessages(items) };
 }
 
+export function imageUrlsOf(message: ChatMessage): string[] {
+  if (message.images?.length) {
+    return message.images.map((image) => image.url);
+  }
+  return message.imageUrl ? [message.imageUrl] : [];
+}
+
+/**
+ * Ảnh của tin vừa gửi xong: cặp [URL thật, blob xem trước] theo đúng vị trí (BE giữ thứ tự album),
+ * để khung tin của người gửi dùng luôn blob, không tải lại ảnh của chính mình. Ảnh chọn từ bộ sưu tập
+ * (không phải blob) thì bỏ qua; số ảnh lệch thì không ghép gì
+ */
+export function sentImageAliases(temp: ChatMessage, real: ChatMessage): [string, string][] {
+  const previews = imageUrlsOf(temp);
+  const urls = imageUrlsOf(real);
+  if (previews.length !== urls.length) {
+    return [];
+  }
+  return previews.flatMap((preview, index): [string, string][] =>
+    preview.startsWith('blob:') ? [[urls[index], preview]] : [],
+  );
+}
+
 /** Thêm tin tạm, hoặc đưa tin lỗi về "đang gửi" khi thử lại. */
 export function upsertTemp(cache: MessagesCache, temp: ChatMessage): MessagesCache {
   const match = isTempOf(temp.clientId ?? '');

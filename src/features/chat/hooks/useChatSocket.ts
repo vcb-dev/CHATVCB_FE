@@ -456,6 +456,10 @@ export function useChatSocket(options: Options) {
     socket.on('room.reminders', (payload: RoomRefreshEvent) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.reminders(payload.roomId) });
     });
+    socket.on('room.reports', (payload: RoomRefreshEvent) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.reportTemplates(payload.roomId) });
+      void queryClient.invalidateQueries({ queryKey: ['reportStats'] });
+    });
     socket.on('room.notes', (payload: RoomRefreshEvent) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notes(payload.roomId) });
     });

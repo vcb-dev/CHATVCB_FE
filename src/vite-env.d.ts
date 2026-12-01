@@ -1,5 +1,17 @@
 /// <reference types="vite/client" />
 
+declare module 'virtual:local-gifs' {
+  export type LocalGifItem = {
+    id: string;
+    url: string;
+    preview: string;
+    name: string;
+    search: string;
+    local: true;
+  };
+  export const LOCAL_GIFS: readonly LocalGifItem[];
+}
+
 interface ImportMetaEnv {
   readonly VITE_APP_URL?: string;
   readonly VITE_WEB_URL?: string;
@@ -13,6 +25,11 @@ interface ImportMeta {
 interface Window {
   chatvcb?: {
     isElectron?: boolean;
+    /** Lưu album: chọn thư mục một lần (null = huỷ), lưu từng ảnh vào đó, xong thì trả mã; app cài từ bản cũ không có các hàm này */
+    pickSaveFolder?: (message: string) => Promise<{ token: string; name: string } | null>;
+    /** Trả tên tệp thật đã lưu (trùng tên thì có thêm " (1)") */
+    saveToFolder?: (token: string, filename: string, bytes: Uint8Array) => Promise<string>;
+    releaseSaveFolder?: (token: string) => void;
     notify?: (payload: {
       title: string;
       body: string;

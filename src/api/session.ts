@@ -101,13 +101,59 @@ export async function authedFetch(
   url: string,
   init?: RequestInit,
 ): Promise<Response> {
-  const send = () =>
+  return withSessionRetry(url, () =>
     fetch(url, {
       ...init,
       credentials: "include",
       headers: { ...authHeaders(), ...init?.headers },
-    });
+    }),
+  );
+}
 
+/**
+ * POST form kèm % đã gửi đi (fetch không đọc được tiến trình tải lên nên dùng XHR). Xử lý phiên như authedFetch;
+ * không nối được máy chủ thì ném TypeError giống fetch để chỗ gọi tự gửi lại như cũ
+ */
+export function authedUpload(
+  url: string,
+  body: FormData,
+  onProgress?: (percent: number) => void,
+): Promise<Response> {
+  return withSessionRetry(url, () => xhrPost(url, body, onProgress));
+}
+
+function xhrPost(url: string, body: FormData, onProgress?: (percent: number) => void): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.withCredentials = true;
+    for (const [name, value] of Object.entries(authHeaders())) {
+      xhr.setRequestHeader(name, value);
+    }
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        // Giữ 99% tới khi BE trả lời: BE còn phải đẩy ảnh lên kho sau khi nhận đủ
+        onProgress?.(Math.min(99, Math.floor((event.loaded / event.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      // Response không nhận thân với 204/205/304
+      const empty = [204, 205, 304].includes(xhr.status);
+      resolve(
+        new Response(empty ? null : xhr.responseText, {
+          status: xhr.status,
+          headers: { "Content-Type": xhr.getResponseHeader("Content-Type") ?? "application/json" },
+        }),
+      );
+    };
+    xhr.onerror = () => reject(new TypeError(UNAVAILABLE));
+    xhr.onabort = () => reject(new DOMException("Đã huỷ tải lên.", "AbortError"));
+    xhr.send(body);
+  });
+}
+
+/** Gặp 401 hoặc CSRF cũ thì làm mới phiên rồi gửi lại đúng một lần */
+async function withSessionRetry(url: string, send: () => Promise<Response>): Promise<Response> {
   const response = await send();
   if (NO_REFRESH_PATHS.some((path) => url.includes(path))) {
     return response;

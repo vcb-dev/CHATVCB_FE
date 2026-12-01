@@ -5,6 +5,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   FileOutlined,
+  FormOutlined,
   LinkOutlined,
   LogoutOutlined,
   PictureOutlined,
@@ -26,6 +27,8 @@ import { avatarCoverGradient } from '@/lib/avatar';
 import { compressImage } from '@/lib/image';
 import type { useRoomPrefs } from '../hooks/useRoomPrefs';
 import { mergePhotos } from '../utils/media';
+import { ownImageSrc, photoThumbSrc } from '../utils/messageStore';
+import { PhotoThumb } from './PhotoThumb';
 import { requestNotifyPermission } from '@/lib/notify';
 import { formatBytes } from '../utils/attachments';
 import { UserPicker } from './UserPicker';
@@ -37,6 +40,7 @@ import { GroupRemindersCard } from './GroupRemindersCard';
 import { GroupTasksCard } from './GroupTasksCard';
 import { GroupNotesCard } from './GroupNotesCard';
 import { GroupMembersCard } from './GroupMembersCard';
+import { GroupReportsCard } from '@/features/report/components/GroupReportsCard';
 import type { ChatFile, ChatMessage, DirectoryUser, GalleryImage, Reminder, Room, RoomLink, RoomMember, RoomNote } from '@/types';
 
 const EMPTY_PHOTOS: GalleryImage[] = [];
@@ -142,6 +146,12 @@ export function GroupDrawer({
 
   const isCloud = room?.isCloud ?? false;
   const isGroup = !isCloud && (room?.type === 'group' || room?.kind === 'group');
+  const reportsQuery = useQuery({
+    queryKey: queryKeys.reportTemplates(roomKey),
+    queryFn: () => api.listReportTemplates(roomKey),
+    enabled: Boolean(room) && open && isGroup,
+  });
+  const reportCount = reportsQuery.data?.length ?? 0;
   const isSuggestMember = Boolean(
     isGroup &&
       room &&
@@ -481,22 +491,33 @@ export function GroupDrawer({
           {isGroup || !isCloud ? (
             <div className="group-section-group">
               {isGroup ? (
-                <InfoSection icon={<TeamOutlined />} title="Thành viên nhóm" count={members.length} defaultOpen>
-                  <GroupMembersCard
-                    key={room.id}
-                    room={room}
-                    members={members}
-                    currentUserId={currentUserId}
-                    addLabel={canAddMember ? (isSuggestMember ? 'Đề xuất thành viên' : 'Thêm thành viên') : null}
-                    onAdd={() => setAddMemberOpen(true)}
-                    onPick={(member) => {
-                      setNickUser(member);
-                      setNickValue(member.nickname || '');
-                    }}
-                    onMembersUpdated={onMembersUpdated}
-                    onRemove={handleRemoveMember}
-                  />
-                </InfoSection>
+                <>
+                  <InfoSection icon={<TeamOutlined />} title="Thành viên nhóm" count={members.length} defaultOpen>
+                    <GroupMembersCard
+                      key={room.id}
+                      room={room}
+                      members={members}
+                      currentUserId={currentUserId}
+                      addLabel={canAddMember ? (isSuggestMember ? 'Đề xuất thành viên' : 'Thêm thành viên') : null}
+                      onAdd={() => setAddMemberOpen(true)}
+                      onPick={(member) => {
+                        setNickUser(member);
+                        setNickValue(member.nickname || '');
+                      }}
+                      onMembersUpdated={onMembersUpdated}
+                      onRemove={handleRemoveMember}
+                    />
+                  </InfoSection>
+
+                  <InfoSection icon={<FormOutlined />} title="Báo cáo" count={reportCount} defaultOpen>
+                    <GroupReportsCard
+                      room={room}
+                      currentUserId={currentUserId}
+                      members={members}
+                      onJumpMessage={onJumpMessage}
+                    />
+                  </InfoSection>
+                </>
               ) : null}
 
               {!isCloud ? (
@@ -543,7 +564,7 @@ export function GroupDrawer({
                       className="group-thumb"
                       onClick={() => setPhotoOpen(true)}
                     >
-                      <img src={fileSrc(image.url)} alt="" />
+                      <PhotoThumb url={image.url} />
                     </button>
                   ))}
                   {photos.length > 9 ? (
@@ -682,7 +703,13 @@ export function GroupDrawer({
         <div className="gallery-grid">
           {photos.map((image) => (
             <div key={image.id} className="gallery-item">
-              <CopyableImage src={fileSrc(image.url)} alt={image.filename} />
+              <CopyableImage
+                src={photoThumbSrc(image.url)}
+                fallback={ownImageSrc(image.url)}
+                previewSrc={ownImageSrc(image.url)}
+                alt={image.filename}
+                loading="lazy"
+              />
             </div>
           ))}
         </div>

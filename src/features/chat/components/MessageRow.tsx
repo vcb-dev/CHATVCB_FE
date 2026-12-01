@@ -11,10 +11,10 @@ import { CopyableImage } from '@/components/CopyableImage';
 import { UserAvatar } from '@/components/UserAvatar';
 import type { ChatMessage, Room, RoomRead } from '@/types';
 import { isVoice } from '../utils/attachments';
-import { canEdit } from '../utils/edit';
+import { messageMenuItems } from '../utils/messageMenu';
+import { ownImageSrc } from '../utils/messageStore';
+import { imageUploadKey } from '../utils/uploadProgress';
 import type { Delivery } from '../utils/seen';
-import { chatImagesOf } from '@/features/gallery/utils/chatImages';
-import { canForward } from '../utils/forward';
 import { isStickerText } from '../utils/stickers';
 import { FileCard } from './FileCard';
 import { ImageAlbum } from './ImageAlbum';
@@ -22,6 +22,8 @@ import { googleDocIdFromUrl } from '@/features/docs/utils/googleLinks';
 import { DocLinkCard } from './DocLinkCard';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { MessageStatus, type MessageStatusKind } from './MessageStatus';
+import { PhotoCell } from './PhotoCell';
+import { PhotoThumb } from './PhotoThumb';
 import { PollCard } from './PollCard';
 import { RichBubble } from './RichBubble';
 import { ReactionPicker } from './ReactionPicker';
@@ -31,6 +33,7 @@ import { RichText } from './RichText';
 import { SeenAvatars } from './SeenAvatars';
 import { SeenBubble } from './SeenBubble';
 import { TaskCard } from './TaskCard';
+import { ReportCard } from '@/features/report/components/ReportCard';
 import { VoiceBubble } from './VoiceBubble';
 import { firstLink } from '../utils/format';
 import { inviteTokenOf } from '../utils/invite';
@@ -56,9 +59,6 @@ type Props = {
   /** Hộp "Đã đọc | Chưa đọc" của tin này đang mở. */
   readOpen?: boolean;
   onOpenReceipt?: (message: ChatMessage, anchor: HTMLElement) => void;
-  /** Màn cảm ứng: đang mở thanh cảm xúc/thao tác cho tin này. */
-  barOpen?: boolean;
-  onToggleBar?: (id: string) => void;
   canSaveToCloud?: boolean;
   canPin?: boolean;
   canManage?: boolean;
@@ -92,7 +92,6 @@ function MessageRowView(props: Props) {
     last ? 'last' : '',
     agent ? 'agent' : '',
     props.tagged ? 'tagged' : '',
-    props.barOpen ? 'bar-open' : '',
     sendState ? `send-${sendState}` : '',
   ]
     .filter(Boolean)
@@ -104,67 +103,29 @@ function MessageRowView(props: Props) {
   const isPoll = Boolean(message.poll && !message.recalled);
   const isRich = Boolean(message.rich && !message.recalled);
   const isTask = Boolean(message.task && !message.recalled);
-  const hasText = Boolean(message.content && !message.recalled) && !isPoll && !isRich && !isTask;
+  const isReport = Boolean(message.report && !message.recalled);
+  const hasText = Boolean(message.content && !message.recalled) && !isPoll && !isRich && !isTask && !isReport;
   const isCardTypeRich = Boolean(isRich && message.rich?.type !== 'sticker');
-  const hasCard = Boolean(isTask || isPoll || isCardTypeRich || (hasFile && !hasVoice));
+  const hasCard = Boolean(isTask || isPoll || isReport || isCardTypeRich || (hasFile && !hasVoice));
   const sticker =
     (!hasImage && !album && !hasFile && hasText && isStickerText(message.content)) ||
     message.rich?.type === 'sticker';
   const link = !isPoll && hasText && !hasImage && !album && !hasFile && !sticker ? firstLink(message.content) : null;
   const previewLink = link && !inviteTokenOf(link) ? link : null;
   const menuProps: MenuProps = {
-    items: [
-      {
-        key: 'reply',
-        label: 'Trả lời tin nhắn',
-        disabled: message.recalled,
-      },
-      ...(canForward(message) ? [{ key: 'forward', label: 'Chuyển tiếp' }] : []),
-      ...(props.canSaveToCloud && canForward(message)
-        ? [{ key: 'saveCloud', label: 'Lưu vào Cloud' }]
-        : []),
-      ...(chatImagesOf(message).length
-        ? [{ key: 'shareLibrary', label: 'Đưa lên thư viện' }]
-        : []),
-      ...(hasText ? [{ key: 'copy', label: 'Sao chép tin nhắn' }] : []),
-      ...(canEdit(message, props.userId) ? [{ key: 'edit', label: 'Sửa tin nhắn' }] : []),
-      ...(hasImage ? [{ key: 'copyImage', label: 'Sao chép ảnh' }] : []),
-      ...(props.canPin !== false
-        ? [
-            {
-              key: 'pin',
-              label: message.pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn',
-              disabled: message.recalled,
-            },
-          ]
-        : []),
-      ...(message.recalled ? [] : [{ key: 'select', label: 'Chọn nhiều tin' }]),
-      { key: 'delete', label: 'Xóa tin nhắn' },
-      ...(mine && !message.recalled
-        ? [{ key: 'recall', label: 'Thu hồi tin nhắn', danger: true }]
-        : []),
-    ],
+    items: messageMenuItems(message, {
+      userId: props.userId,
+      mine,
+      canSaveToCloud: props.canSaveToCloud,
+      canPin: props.canPin,
+    }),
     onClick: ({ key }) => {
-      props.onToggleBar?.('');
       void props.onAction(key, message);
     },
   };
   return (
-    <div
-      id={`msg-${message.id}`}
-      className={cls}
-      onClick={(e) => {
-        props.onMarkRead();
-        if (sendState) {
-          return;
-        }
-        const target = e.target as Element | null;
-        if (target?.closest('a, button, input, textarea, [role="button"], .msg-hover-bar, .react-summary')) {
-          return;
-        }
-        props.onToggleBar?.(message.id);
-      }}
-    >
+    // Màn cảm ứng không có hover: vuốt phải để trả lời và nhấn giữ để mở bảng thao tác (useMessageGestures ở MessageList)
+    <div id={`msg-${message.id}`} className={cls} onClick={() => props.onMarkRead()}>
       <span className="avatar-spacer" />
       <div className="stack">
         {props.showName ? (
@@ -181,15 +142,21 @@ function MessageRowView(props: Props) {
             }}
           >
             <span className="reply-quote-head">↩ Trả lời {message.replyTo.authorName}</span>
-            <span className="reply-quote-body">
-              {message.replyTo.recalled
-                ? 'Tin nhắn đã được thu hồi'
-                : message.replyTo.content ||
-                  (message.replyTo.fileName
-                    ? `[Tệp] ${message.replyTo.fileName}`
-                    : '') ||
-                  (message.replyTo.imageUrl ? '[Ảnh]' : '')}
-            </span>
+            {!message.replyTo.recalled && message.replyTo.imageUrl ? (
+              // Trả lời tin ảnh (album thì ảnh đầu): hiện ảnh mờ thay chữ "[Ảnh]", kiểu Zalo
+              <span className="reply-quote-image" title={message.replyTo.content || undefined}>
+                <PhotoThumb url={message.replyTo.imageUrl} alt="Ảnh được trả lời" />
+              </span>
+            ) : (
+              <span className="reply-quote-body">
+                {message.replyTo.recalled
+                  ? 'Tin nhắn đã được thu hồi'
+                  : message.replyTo.content ||
+                    (message.replyTo.fileName
+                      ? `[Tệp] ${message.replyTo.fileName}`
+                      : '')}
+              </span>
+            )}
           </button>
         ) : null}
         <div className="bubble-wrap">
@@ -239,17 +206,27 @@ function MessageRowView(props: Props) {
                         <ImageAlbum
                           images={message.images ?? []}
                           onOpen={props.onMarkRead}
+                          uploadKey={sendState === 'sending' ? message.clientId : undefined}
                         />
                       ) : hasImage ? (
-                        <CopyableImage
-                          src={fileSrc(message.imageUrl as string)}
-                          alt=""
-                          className="chat-photo"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            props.onMarkRead();
-                          }}
-                        />
+                        <PhotoCell
+                          progressKey={
+                            // Chỉ ảnh chọn từ máy (blob) mới phải tải lên; GIF/ảnh từ bộ sưu tập giữ vòng xoay chung như cũ
+                            sendState === 'sending' && message.clientId && message.imageUrl?.startsWith('blob:')
+                              ? imageUploadKey(message.clientId, 0)
+                              : undefined
+                          }
+                        >
+                          <CopyableImage
+                            src={ownImageSrc(message.imageUrl as string)}
+                            alt=""
+                            className="chat-photo"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              props.onMarkRead();
+                            }}
+                          />
+                        </PhotoCell>
                       ) : null}
                       {hasFile ? (
                         isVoice(message) ? (
@@ -284,6 +261,8 @@ function MessageRowView(props: Props) {
                           canManage={Boolean(props.canManage)}
                           onUpdated={(m) => props.onMessageUpdated?.(m)}
                         />
+                      ) : isReport ? (
+                        <ReportCard message={message} userId={props.userId} />
                       ) : hasText ? (
                         <RichText
                           text={message.content}
@@ -326,7 +305,6 @@ function MessageRowView(props: Props) {
                     .filter((r) => r.userIds.includes(props.userId))
                     .map((r) => r.emoji)}
                   onPick={(emoji) => {
-                    props.onToggleBar?.('');
                     void props.onReact(message, emoji);
                   }}
                 />
@@ -338,7 +316,6 @@ function MessageRowView(props: Props) {
                   aria-label="Trả lời"
                   title="Trả lời"
                   onClick={() => {
-                    props.onToggleBar?.('');
                     void props.onAction('reply', message);
                   }}
                 />

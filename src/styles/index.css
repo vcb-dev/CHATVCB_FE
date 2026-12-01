@@ -3836,9 +3836,12 @@ button.app-menu-foot-item:hover {
   container: chat-list / inline-size;
 }
 
-/* Thẻ đã có max-width: 100% nhưng chỉ co được khi các lớp bọc cho co dưới bề rộng nội dung */
+/* Thẻ đã có max-width: 100% nhưng chỉ co được khi các lớp bọc cho co dưới bề rộng nội dung.
+   Khung trích dẫn cũng vậy: chữ nowrap bên trong (trả lời tin có link dài) làm cột grid của .stack
+   rộng bằng cả dòng, đẩy bong bóng trả lời ra ngoài mép phải khung chat */
 .bubble-wrap,
-.bubble-hit {
+.bubble-hit,
+.reply-quote {
   min-width: 0;
 }
 
@@ -5201,9 +5204,12 @@ button.app-menu-foot-item:hover {
   margin: 4px 0;
 }
 
+/* Link đã rút gọn (shortLinkLabel ≤ 50 ký tự): xuống dòng ở chỗ tự nhiên (sau "-") trước,
+   chỉ bẻ giữa chữ khi hết cách — break-all cũ cắt "playgroun|d" */
 .rich-text a {
   color: #0084ff;
-  word-break: break-all;
+  word-break: normal;
+  overflow-wrap: anywhere;
 }
 
 .row.mine .bubble a:not(.link-card):not(.file-card),

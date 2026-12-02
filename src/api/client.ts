@@ -26,6 +26,7 @@ import type {
   NewsCommentPage,
   NewsFacebookPage,
   NewsFacebookStatus,
+  NewsFeedFilter,
   NewsFeedPage,
   NewsImage,
   NewsPost,
@@ -33,6 +34,8 @@ import type {
   NewsReactionKind,
   NewsReactionSummary,
   NewsReactionUser,
+  NewsSourceKind,
+  NewsSources,
   GroupSettings,
   InviteInfo,
   JoinRequest,
@@ -755,8 +758,14 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
-  newsPosts(query: { cursor?: string; limit?: number }) {
+  newsPosts(query: { cursor?: string; limit?: number; source?: NewsSourceKind } & NewsFeedFilter) {
     const params = new URLSearchParams();
+    for (const key of ["source", "q", "from", "to", "feed", "period"] as const) {
+      const value = query[key];
+      if (value) {
+        params.set(key, value);
+      }
+    }
     if (query.cursor) {
       params.set("cursor", query.cursor);
     }
@@ -764,6 +773,9 @@ export const api = {
       params.set("limit", String(query.limit));
     }
     return request<NewsFeedPage>(`/news/posts?${params.toString()}`);
+  },
+  newsSources() {
+    return request<NewsSources>("/news/sources");
   },
   newsDrafts(query: { cursor?: string }) {
     const params = new URLSearchParams();
@@ -798,6 +810,9 @@ export const api = {
   },
   unpublishNewsPost(id: string) {
     return request<NewsPost>(`/news/posts/${id}/unpublish`, { method: "POST" });
+  },
+  hideNewsGithubPost(id: string) {
+    return request<NewsPost>(`/news/github/posts/${id}/hide`, { method: "POST" });
   },
   deleteNewsPost(id: string) {
     return request<void>(`/news/posts/${id}`, { method: "DELETE" });

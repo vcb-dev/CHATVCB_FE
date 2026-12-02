@@ -35,6 +35,7 @@ export const P = {
   news: {
     publish: "news.publish",
     facebook: "news.facebook",
+    github: "news.github",
   },
   profile: {
     rename: "profile.rename",

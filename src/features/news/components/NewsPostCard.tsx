@@ -12,9 +12,10 @@ export const NewsPostCard = memo(function NewsPostCard(props: {
   post: NewsFeedPost;
   me: User;
   canPublish: boolean;
+  canHideGithub: boolean;
   onEdit: (id: string) => void;
 }) {
-  const { post, me, canPublish, onEdit } = props;
+  const { post, me, canPublish, canHideGithub, onEdit } = props;
   const composerRef = useRef<TextAreaRef>(null);
 
   function focusComposer() {
@@ -37,7 +38,16 @@ export const NewsPostCard = memo(function NewsPostCard(props: {
         blocks={post.blocks}
         images={post.images}
         cover={post.cover}
-        menu={hasMenu ? <NewsPostMenu post={post} canPublish={canPublish} onEdit={onEdit} /> : undefined}
+        menu={
+          hasMenu ? (
+            <NewsPostMenu
+              post={post}
+              canPublish={canPublish}
+              canHideGithub={canHideGithub}
+              onEdit={onEdit}
+            />
+          ) : undefined
+        }
       />
       <section className="news-social">
         <NewsReactionBar post={post} onComment={focusComposer} />

@@ -1431,6 +1431,22 @@ button.app-menu-foot-item:hover {
   background-size: 22px 22px;
 }
 
+/* Nút xuống tin mới nhất: dính góc dưới khung tin khi đang kéo lên xem tin cũ. Cao 0 để không đẩy nội dung;
+   margin âm bù khoảng gap của khung. */
+.messages-jump-latest {
+  position: sticky;
+  bottom: 0;
+  align-self: flex-end;
+  height: 0;
+  margin-top: -2px;
+  z-index: 2;
+}
+
+.messages-jump-latest .ant-btn {
+  transform: translateY(-100%);
+  box-shadow: var(--ui-shadow-float);
+}
+
 .row {
   display: flex;
   align-items: flex-end;

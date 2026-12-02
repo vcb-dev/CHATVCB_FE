@@ -628,6 +628,8 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
             selectedIds={selection.selectedIds}
             onToggleSelect={selection.toggle}
             onLoadOlder={chat.loadOlder}
+            showJumpLatest={chat.awayFromLatest}
+            onJumpLatest={chat.scrollToLatest}
             onMarkRead={markRead}
             onViewProfile={setViewProfileId}
             onOpenRoom={roomList.openRoom}

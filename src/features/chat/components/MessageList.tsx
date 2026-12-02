@@ -1,5 +1,5 @@
-import { RobotOutlined } from '@ant-design/icons';
-import { Avatar, Checkbox, Popover } from 'antd';
+import { ArrowDownOutlined, RobotOutlined } from '@ant-design/icons';
+import { Avatar, Button, Checkbox, Popover } from 'antd';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { ChatMessage, Room, RoomMember, RoomRead } from '@/types';
 import { useBackClose } from '../hooks/useBackClose';
@@ -56,6 +56,9 @@ export function MessageList(props: {
   selectedIds?: ReadonlySet<string>;
   onToggleSelect?: (message: ChatMessage) => void;
   onLoadOlder: () => Promise<void>;
+  /** Đang xem tin cũ: hiện nút xuống tin mới nhất ở góc dưới khung tin */
+  showJumpLatest: boolean;
+  onJumpLatest: () => void;
   onMarkRead: () => void;
   onViewProfile: (userId: string) => void;
   onOpenRoom: (room: Room) => void;
@@ -227,6 +230,17 @@ export function MessageList(props: {
           </Fragment>
         );
       })}
+      {props.showJumpLatest && !props.loading ? (
+        <div className="messages-jump-latest">
+          <Button
+            shape="circle"
+            icon={<ArrowDownOutlined />}
+            aria-label="Xuống tin nhắn mới nhất"
+            title="Xuống tin nhắn mới nhất"
+            onClick={props.onJumpLatest}
+          />
+        </div>
+      ) : null}
       {receiptAt && openedReceipt ? (
         <Popover
           open

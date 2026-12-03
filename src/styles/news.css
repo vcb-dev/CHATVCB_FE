@@ -936,3 +936,22 @@
 }
 
 
+/* Nguồn GitHub (bài Trending): nền đảo theo theme, sáng nền tối, tối nền sáng */
+.news-post-gh-avatar {
+  background: var(--ui-text);
+  color: var(--ui-bg-panel);
+}
+
+/* Hàng lọc dưới tab Bảng tin */
+.news-feed-filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.news-feed-filters .ant-segmented {
+  max-width: 100%;
+  overflow-x: auto;
+}

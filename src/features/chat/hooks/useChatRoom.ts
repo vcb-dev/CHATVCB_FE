@@ -11,6 +11,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
+import { CHAT_STICK_BOTTOM_PX } from '@/lib/chatScrollConstants';
 import type {
   ChatMessage,
   PageMeta,
@@ -164,6 +165,8 @@ export function useChatRoom({
   const paneShownRef = useRef(paneOpen);
   // Đang ở đáy: ảnh tải xong làm khung dài ra thì kéo tiếp xuống cuối; người dùng cuộn lên thì thôi
   const stickBottomRef = useRef(true);
+  // Đang xem tin cũ (không ở đáy): hiện nút xuống tin mới nhất
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
   const lastMessageIdRef = useRef<string>('');
   const lastRoomIdRef = useRef<string>('');
   const pendingJumpRef = useRef<{ id: string; createdAt?: string } | null>(null);
@@ -254,7 +257,8 @@ export function useChatRoom({
       paneShownRef.current = false;
       return;
     }
-    const latestId = messages[messages.length - 1]?.id ?? '';
+    const latest = messages[messages.length - 1];
+    const latestId = latest?.id ?? '';
     const roomChanged = lastRoomIdRef.current !== roomId;
     const latestChanged = lastMessageIdRef.current !== latestId;
     // Sang Docs, Công việc… rồi quay lại Tin nhắn: khung tin mount mới với scrollTop = 0
@@ -264,7 +268,18 @@ export function useChatRoom({
     const reopened = !paneShownRef.current;
     paneShownRef.current = true;
 
-    if (roomChanged || latestChanged || pending || remounted || reopened) {
+    // Đang kéo lên xem tin cũ mà có tin của người khác hoặc AI đang trả lời: giữ nguyên chỗ, nút xuống tin mới nhất hiện sẵn.
+    // Tin mình gửi thì vẫn xuống cuối để thấy tin vừa gửi.
+    const keepPlace =
+      !roomChanged &&
+      !remounted &&
+      !reopened &&
+      !stickBottomRef.current &&
+      latest?.userId !== user.id;
+    if (keepPlace && (latestChanged || pending)) {
+      lastMessageIdRef.current = latestId;
+      setAwayFromLatest(true);
+    } else if (roomChanged || latestChanged || pending || remounted || reopened) {
       // Mở phòng có tin chưa đọc: đưa vạch lên đầu khung (một lần), sau đó tin mới vẫn cuộn xuống cuối
       const divider =
         unreadFromId && unreadScrolledRef.current !== roomId
@@ -278,11 +293,12 @@ export function useChatRoom({
         el.scrollTop = el.scrollHeight;
         stickBottomRef.current = true;
       }
+      setAwayFromLatest(el.scrollHeight - el.scrollTop - el.clientHeight >= CHAT_STICK_BOTTOM_PX);
       lastRoomIdRef.current = roomId;
       lastMessageIdRef.current = latestId;
       scrolledListRef.current = el;
     }
-  }, [messages, pending, roomId, unreadFromId, workspace, paneOpen]);
+  }, [messages, pending, roomId, unreadFromId, workspace, paneOpen, user.id]);
 
   // Ảnh chưa tải thì chưa có chiều cao: cuộn xuống cuối xong, ảnh hiện ra lại đẩy đáy đi mất.
   // Gắn lại mỗi lần đổi màn vì quay về Tin nhắn là một khung tin mới.
@@ -292,7 +308,8 @@ export function useChatRoom({
       return;
     }
     const onScroll = () => {
-      stickBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+      stickBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < CHAT_STICK_BOTTOM_PX;
+      setAwayFromLatest(!stickBottomRef.current);
     };
     // `load` của ảnh không nổi bọt, phải nghe ở pha capture
     const onLoad = () => {
@@ -334,6 +351,16 @@ export function useChatRoom({
       document.removeEventListener('visibilitychange', markReadWhenViewing);
     };
   }, [workspace, isViewingChat, markMessageRead]);
+
+  // Nút xuống tin mới nhất: cuộn mượt về đáy, từ đó tin mới lại tự kéo xuống
+  const scrollToLatest = useCallback(() => {
+    const el = listRef.current;
+    if (!el) {
+      return;
+    }
+    stickBottomRef.current = true;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, []);
 
   async function loadOlder() {
     if (!roomId || loadingOlder || !pageMeta.hasMore || !pageMeta.nextCursor) {
@@ -493,6 +520,8 @@ export function useChatRoom({
     setPending,
     loadingOlder,
     listRef,
+    awayFromLatest,
+    scrollToLatest,
     loadOlder,
     markMessageRead,
     jumpToMessage,

@@ -782,8 +782,28 @@ export type NewsImage = {
 
 export type NewsReactionKind = 'like' | 'love' | 'haha' | 'wow' | 'sad' | 'angry';
 
-/** Bài kéo từ Page Facebook; `name` là tên Page lúc kéo, `url` là bài gốc */
-export type NewsSource = { kind: 'facebook'; name: string; url: string };
+/** Bài kéo về; Facebook: `name` là tên Page lúc kéo, `url` là bài gốc; GitHub: `name` là "GitHub Trending", `url` là trang Trending */
+export type NewsSource = { kind: 'facebook' | 'github'; name: string; url: string };
+
+/** Tab của Bảng tin: `internal` là bài viết trong ChatVCB, còn lại theo nền tảng kéo về */
+export type NewsSourceKind = 'internal' | NewsSource['kind'];
+
+export type NewsGithubPeriod = 'daily' | 'weekly';
+
+/** `GET /news/sources`: tab người xem có, kèm lựa chọn ngôn ngữ của tab GitHub (`all` là bài nổi bật chung) */
+export type NewsSources = {
+  items: NewsSourceKind[];
+  githubFeeds: { slug: string; label: string }[];
+};
+
+/** Bộ lọc Bảng tin; `feed`/`period` chỉ dùng ở tab GitHub */
+export type NewsFeedFilter = {
+  q?: string;
+  from?: string;
+  to?: string;
+  feed?: string;
+  period?: NewsGithubPeriod;
+};
 
 export type NewsUserRef = { id: string; name: string; avatarUrl: string };
 

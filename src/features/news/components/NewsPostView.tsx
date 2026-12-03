@@ -1,11 +1,12 @@
-import { FacebookFilled } from '@ant-design/icons';
 import { Avatar } from 'antd';
 import { type ReactNode, useMemo } from 'react';
 import { UserAvatar } from '@/components/UserAvatar';
+import { NEWS_SOURCE_LABEL } from '@/lib/newsConstants';
 import type { NewsBlock, NewsImage } from '@/types';
 import { feedImages, type NewsPostAuthor } from '../utils/feed';
 import { NewsImageGrid } from './NewsImageGrid';
 import { NewsPostText } from './NewsPostText';
+import { NewsSourceIcon } from './NewsSourceIcon';
 
 export function NewsPostView(props: {
   author: NewsPostAuthor;
@@ -28,11 +29,15 @@ export function NewsPostView(props: {
     <article className="news-post-view">
       <div className="news-post-head">
         <div className="news-post-head-left">
-          {author.facebookUrl ? (
+          {author.source ? (
             <Avatar
               size={40}
-              className="news-post-fb-avatar"
-              icon={<FacebookFilled />}
+              className={
+                author.source.kind === 'github'
+                  ? 'news-post-gh-avatar'
+                  : 'news-post-fb-avatar'
+              }
+              icon={<NewsSourceIcon kind={author.source.kind} />}
             />
           ) : (
             <UserAvatar
@@ -45,15 +50,15 @@ export function NewsPostView(props: {
             <div className="news-post-author">{author.name}</div>
             <div className="news-post-time" title={timeTitle}>
               {timeLabel}
-              {author.facebookUrl ? (
+              {author.source ? (
                 <>
                   {' · '}
                   <a
-                    href={author.facebookUrl}
+                    href={author.source.url}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Facebook
+                    {NEWS_SOURCE_LABEL[author.source.kind]}
                   </a>
                 </>
               ) : null}

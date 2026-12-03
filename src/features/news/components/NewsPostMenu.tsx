@@ -1,18 +1,39 @@
-import { DeleteOutlined, EditOutlined, FacebookFilled, MoreOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, EyeInvisibleOutlined, MoreOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Dropdown, type MenuProps, Modal, message } from 'antd';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { errorText } from '@/lib/errors';
+import { NEWS_SOURCE_LABEL } from '@/lib/newsConstants';
 import type { NewsFeedPost } from '@/types';
+import { NewsSourceIcon } from './NewsSourceIcon';
 
 export function NewsPostMenu(props: {
   post: NewsFeedPost;
   canPublish: boolean;
+  canHideGithub: boolean;
   onEdit: (id: string) => void;
 }) {
-  const { post, canPublish, onEdit } = props;
+  const { post, canPublish, canHideGithub, onEdit } = props;
   const queryClient = useQueryClient();
+  // Bài GitHub do BE tự đăng: sửa thì vô nghĩa, xóa thì 15 phút sau bị đăng lại, nên chỉ cho ẩn
+  const isGithub = post.source?.kind === 'github';
+
+  function confirmHide() {
+    Modal.confirm({
+      title: 'Ẩn bài này khỏi Bản tin?',
+      okText: 'Ẩn',
+      cancelText: 'Hủy',
+      onOk: async () => {
+        try {
+          await api.hideNewsGithubPost(post.id);
+          await queryClient.invalidateQueries({ queryKey: queryKeys.newsLibrary });
+        } catch (err) {
+          void message.error(errorText(err, 'Không thực hiện được.'));
+        }
+      },
+    });
+  }
 
   function confirmUnpublish() {
     Modal.confirm({
@@ -51,14 +72,24 @@ export function NewsPostMenu(props: {
     ...(post.source
       ? [
           {
-            key: 'facebook',
-            label: 'Mở trên Facebook',
-            icon: <FacebookFilled />,
+            key: 'source',
+            label: `Mở trên ${NEWS_SOURCE_LABEL[post.source.kind]}`,
+            icon: <NewsSourceIcon kind={post.source.kind} />,
             onClick: () => window.open(post.source!.url, '_blank', 'noreferrer'),
           },
         ]
       : []),
-    ...(canPublish
+    ...(isGithub && canHideGithub
+      ? [
+          {
+            key: 'hide',
+            label: 'Ẩn bài',
+            icon: <EyeInvisibleOutlined />,
+            onClick: confirmHide,
+          },
+        ]
+      : []),
+    ...(canPublish && !isGithub
       ? [
           {
             key: 'edit',

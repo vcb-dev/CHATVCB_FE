@@ -340,11 +340,7 @@ function MessageRowView(props: Props) {
             <LinkPreviewCard url={previewLink} />
           )
         ) : null}
-        <ReactionSummary
-          reactions={message.reactions}
-          myId={props.userId}
-          onToggle={(emoji) => void props.onReact(message, emoji)}
-        />
+        <ReactionSummary reactions={message.reactions} myId={props.userId} />
         <SeenAvatars readers={props.lastReaders} />
         {status ? (
           <MessageStatus

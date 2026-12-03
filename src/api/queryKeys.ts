@@ -1,4 +1,10 @@
-import type { ChatDocQuery, MyTasksQuery, RoomMessageSearch } from '@/types';
+import type {
+  ChatDocQuery,
+  MyTasksQuery,
+  NewsFeedFilter,
+  NewsSourceKind,
+  RoomMessageSearch,
+} from '@/types';
 
 export const queryKeys = {
   rooms: ['rooms'] as const,
@@ -38,6 +44,7 @@ export const queryKeys = {
   docsGoogleStatus: ['docs-google-status'] as const,
   meetings: ['meetings'] as const,
   meetingByCode: (code: string) => ['meetings', 'code', code] as const,
+  sendMeetingRooms: ['send-meeting-rooms'] as const,
   mailAccounts: ['mail', 'accounts'] as const,
   mailInbox: (accountId: string) => ['mail', 'inbox', accountId] as const,
   mailMessage: (accountId: string, uid: string) => ['mail', 'message', accountId, uid] as const,
@@ -63,6 +70,9 @@ export const queryKeys = {
   galleryReviewCount: ['gallery-library', 'review-count'] as const,
   newsLibrary: ['news-library'] as const,
   newsPosts: ['news-library', 'posts'] as const,
+  newsFeed: (source: NewsSourceKind, filter: NewsFeedFilter) =>
+    ['news-library', 'posts', source, filter] as const,
+  newsSources: ['news-library', 'sources'] as const,
   newsPost: (postId: string) => ['news-library', 'post', postId] as const,
   newsDrafts: ['news-library', 'drafts'] as const,
   newsUnread: ['news-library', 'unread'] as const,

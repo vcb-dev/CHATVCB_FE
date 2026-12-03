@@ -1,6 +1,6 @@
-import type { NewsCard, NewsImage, NewsPost } from '@/types';
+import { NEWS_TIME_PRESETS, type NewsTimePreset } from '@/lib/newsConstants';
+import type { NewsCard, NewsFeedFilter, NewsImage, NewsPost, NewsSource } from '@/types';
 
-export const NEWS_FEED_PAGE = 10;
 export const NEWS_GRID_MAX = 5;
 
 export type FeedImage = {
@@ -49,7 +49,7 @@ export function feedImages(
 export type NewsPostAuthor = {
   name: string;
   avatarUrl: string;
-  facebookUrl: string | null;
+  source: { kind: NewsSource['kind']; url: string } | null;
 };
 
 export function postAuthor(
@@ -58,6 +58,23 @@ export function postAuthor(
   return {
     name: post.source?.name ?? post.author?.name ?? 'Người dùng cũ',
     avatarUrl: post.source ? '' : post.author?.avatarUrl ?? '',
-    facebookUrl: post.source?.url ?? null,
+    source: post.source ? { kind: post.source.kind, url: post.source.url } : null,
   };
+}
+
+export type NewsTimeFilter = { preset: NewsTimePreset; range: [string, string] | null };
+
+/** Mốc theo giờ máy người xem; "7 ngày qua" tính từ 0 giờ của 6 ngày trước tới giờ */
+export function newsTimeRange(time: NewsTimeFilter): Pick<NewsFeedFilter, 'from' | 'to'> {
+  if (time.preset === 'custom') {
+    return time.range ? { from: time.range[0], to: time.range[1] } : {};
+  }
+  const days = NEWS_TIME_PRESETS.find((item) => item.value === time.preset)?.days;
+  if (!days) {
+    return {};
+  }
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - (days - 1));
+  return { from: start.toISOString() };
 }

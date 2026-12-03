@@ -1,16 +1,21 @@
 import { EditOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, message } from 'antd';
-import { useCallback, useEffect, useState } from 'react';
+import { Button, Input, message } from 'antd';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { P, can } from '@/lib/access';
 import { errorText } from '@/lib/errors';
-import type { User } from '@/types';
+import { NEWS_SEARCH_MAX } from '@/lib/newsConstants';
+import { useDebouncedValue } from '@/lib/useDebouncedValue';
+import type { NewsFeedFilter, NewsGithubPeriod, NewsSourceKind, User } from '@/types';
 import { NewsComposer } from './components/NewsComposer';
 import { NewsDraftList } from './components/NewsDraftList';
 import { NewsFacebookPages } from './components/NewsFacebookPages';
 import { NewsFeed } from './components/NewsFeed';
+import { NewsFeedFilters } from './components/NewsFeedFilters';
+import { useNewsSources } from './hooks/useNewsSources';
+import { newsTimeRange, type NewsTimeFilter } from './utils/feed';
 import { ModuleLayout } from '@/components/ModuleLayout';
 import { PageHeader } from '@/components/PageHeader';
 
@@ -19,7 +24,13 @@ function facebookReturn(): string | null {
   return new URLSearchParams(window.location.search).get('facebook');
 }
 
-type View = { name: 'feed' } | { name: 'drafts' } | { name: 'facebook' };
+/** Tab quản lý có key riêng; còn lại là tab Bảng tin theo nguồn bài */
+type View = { name: 'feed'; source: NewsSourceKind } | { name: 'drafts' } | { name: 'facebook' };
+
+const FEED_VIEW: View = { name: 'feed', source: 'internal' };
+
+/** Key tab nguồn có tiền tố, vì nguồn `facebook` trùng key tab quản lý Page Facebook */
+const FEED_TAB_PREFIX = 'feed:';
 
 export function NewsPage({
   user,
@@ -31,9 +42,17 @@ export function NewsPage({
   const queryClient = useQueryClient();
   const canPublish = can(user, P.news.publish);
   const canFacebook = can(user, P.news.facebook);
+  const canHideGithub = can(user, P.news.github);
   const [view, setView] = useState<View>(() =>
-    canFacebook && facebookReturn() ? { name: 'facebook' } : { name: 'feed' },
+    canFacebook && facebookReturn() ? { name: 'facebook' } : FEED_VIEW,
   );
+  const { tabs: feedTabs, githubFeeds } = useNewsSources();
+  // Từ khóa và thời gian giữ nguyên khi đổi tab; ngôn ngữ + kỳ chỉ áp ở tab GitHub
+  const [searchText, setSearchText] = useState('');
+  const search = useDebouncedValue(searchText.trim());
+  const [time, setTime] = useState<NewsTimeFilter>({ preset: 'all', range: null });
+  const [githubFeed, setGithubFeed] = useState<string>();
+  const [githubPeriod, setGithubPeriod] = useState<NewsGithubPeriod>();
   const [creating, setCreating] = useState(false);
   /** Id bài đang mở trong hộp đăng bài; hộp nằm đè lên màn đang xem nên không cần đổi view */
   const [composing, setComposing] = useState<string | null>(null);
@@ -82,12 +101,28 @@ export function NewsPage({
       setView({ name: 'facebook' });
     } else if (key === 'drafts') {
       setView({ name: 'drafts' });
-    } else {
-      setView({ name: 'feed' });
+    } else if (key.startsWith(FEED_TAB_PREFIX)) {
+      setView({ name: 'feed', source: key.slice(FEED_TAB_PREFIX.length) as NewsSourceKind });
     }
   };
 
-  // Người chỉ đọc chỉ có một mục, PageHeader tự ẩn hàng tab
+  // Tab nguồn đang mở biến mất (vd vừa ẩn bài GitHub cuối cùng) thì quay về Nội bộ
+  const feedSource =
+    view.name === 'feed' && feedTabs.some((tab) => tab.kind === view.source)
+      ? view.source
+      : 'internal';
+
+  const filter = useMemo<NewsFeedFilter>(
+    () => ({
+      ...(search ? { q: search } : {}),
+      ...newsTimeRange(time),
+      ...(feedSource === 'github' ? { feed: githubFeed, period: githubPeriod } : {}),
+    }),
+    [search, time, feedSource, githubFeed, githubPeriod],
+  );
+  const filtered = Object.values(filter).some(Boolean);
+
+  // Người chỉ đọc mà chỉ có tab Nội bộ thì PageHeader tự ẩn hàng tab
   const header = (
     <PageHeader
       title="Bản tin"
@@ -105,14 +140,44 @@ export function NewsPage({
       }
       tabs={{
         items: [
-          { key: 'feed', label: 'Bảng tin' },
+          ...feedTabs.map((tab) => ({ key: `${FEED_TAB_PREFIX}${tab.kind}`, label: tab.label })),
           ...(canPublish ? [{ key: 'drafts', label: 'Nháp' }] : []),
           ...(canFacebook ? [{ key: 'facebook', label: 'Page Facebook' }] : []),
         ],
-        activeKey: view.name,
+        activeKey: view.name === 'feed' ? `${FEED_TAB_PREFIX}${feedSource}` : view.name,
         onChange: handleTabChange,
       }}
-    />
+      tabsExtra={
+        view.name === 'feed' ? (
+          <Input.Search
+            allowClear
+            placeholder="Tìm trong bản tin"
+            maxLength={NEWS_SEARCH_MAX}
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            style={{ width: 240 }}
+          />
+        ) : undefined
+      }
+    >
+      {view.name === 'feed' ? (
+        <NewsFeedFilters
+          time={time}
+          onTimeChange={setTime}
+          github={
+            feedSource === 'github'
+              ? {
+                  feeds: githubFeeds,
+                  feed: githubFeed,
+                  period: githubPeriod,
+                  onFeedChange: setGithubFeed,
+                  onPeriodChange: setGithubPeriod,
+                }
+              : null
+          }
+        />
+      ) : null}
+    </PageHeader>
   );
 
   const composer = composing ? (
@@ -126,7 +191,7 @@ export function NewsPage({
       }}
       onPublished={() => {
         setComposing(null);
-        setView({ name: 'feed' });
+        setView(FEED_VIEW);
       }}
     />
   ) : null;
@@ -148,7 +213,16 @@ export function NewsPage({
     <>
       <ModuleLayout header={header}>
         {view.name === 'feed' ? (
-          <NewsFeed me={user} canPublish={canPublish} onEdit={editPost} />
+          <NewsFeed
+            key={feedSource}
+            source={feedSource}
+            filter={filter}
+            filtered={filtered}
+            me={user}
+            canPublish={canPublish}
+            canHideGithub={canHideGithub}
+            onEdit={editPost}
+          />
         ) : (
           <div className="news-column">
             <NewsDraftList onOpen={setComposing} />

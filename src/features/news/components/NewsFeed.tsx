@@ -4,17 +4,22 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadingState } from '@/components/LoadingState';
 import { errorText } from '@/lib/errors';
-import type { User } from '@/types';
+import type { NewsFeedFilter, NewsSourceKind, User } from '@/types';
 import { useNewsFeed } from '../hooks/useNewsFeed';
 import { NewsFeedRail } from './NewsFeedRail';
 import { NewsPostCard } from './NewsPostCard';
 
 export function NewsFeed(props: {
+  source: NewsSourceKind;
+  filter: NewsFeedFilter;
+  /** Đang tìm hoặc lọc: danh sách rỗng báo "không có bài phù hợp" thay vì "chưa có bản tin" */
+  filtered: boolean;
   me: User;
   canPublish: boolean;
+  canHideGithub: boolean;
   onEdit: (id: string) => void;
 }) {
-  const query = useNewsFeed();
+  const query = useNewsFeed(props.source, props.filter);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
 
@@ -37,7 +42,7 @@ export function NewsFeed(props: {
     if (body) {
       body.scrollTop = 0;
     }
-  }, []);
+  }, [props.filter]);
 
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
 
@@ -80,7 +85,12 @@ export function NewsFeed(props: {
   }
 
   if (!posts.length) {
-    return <EmptyState icon={<ReadOutlined />} title="Chưa có bản tin" />;
+    return (
+      <EmptyState
+        icon={<ReadOutlined />}
+        title={props.filtered ? 'Không có bài phù hợp' : 'Chưa có bản tin'}
+      />
+    );
   }
 
   return (
@@ -93,6 +103,7 @@ export function NewsFeed(props: {
               post={post}
               me={props.me}
               canPublish={props.canPublish}
+              canHideGithub={props.canHideGithub}
               onEdit={props.onEdit}
             />
           ))}

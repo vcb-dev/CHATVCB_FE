@@ -292,6 +292,8 @@ export function useChatSocket(options: Options) {
 
     socket.on('news.published', ({ title, source }: NewsPublishedEvent) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.newsPosts });
+      // Bài đầu tiên của một nguồn làm hiện thêm tab
+      void queryClient.invalidateQueries({ queryKey: queryKeys.newsSources });
       if (latestRef.current.isViewingNews()) {
         void api.markNewsSeen().catch(() => undefined);
         return;

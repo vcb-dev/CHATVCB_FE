@@ -3,6 +3,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   FileTextOutlined,
+  SendOutlined,
   UserAddOutlined,
   VideoCameraOutlined,
 } from '@ant-design/icons';
@@ -11,6 +12,7 @@ import { Button, Input, Modal, Select, Tooltip, Typography, message } from 'antd
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
+import { SendMeetingModal } from './components/SendMeetingModal';
 import { openMeetTab } from './meet';
 import type { Meeting, User } from '@/types';
 import { ModuleLayout } from '@/components/ModuleLayout';
@@ -63,6 +65,7 @@ export function MeetingsPage({ user }: Props) {
   const [scheduleInput, setScheduleInput] = useState('');
   const [notesOpen, setNotesOpen] = useState<Meeting | null>(null);
   const [notes, setNotes] = useState('');
+  const [sendingMeeting, setSendingMeeting] = useState<Meeting | null>(null);
 
   const loadError = meetingsQuery.error;
   useEffect(() => {
@@ -263,6 +266,17 @@ export function MeetingsPage({ user }: Props) {
                       className="meet-row-actions"
                       onClick={(event) => event.stopPropagation()}
                     >
+                      {item.endedAt ? null : (
+                        <Tooltip title="Gửi vào chat">
+                          <Button
+                            type="text"
+                            size="small"
+                            icon={<SendOutlined />}
+                            aria-label="Gửi vào chat"
+                            onClick={() => setSendingMeeting(item)}
+                          />
+                        </Tooltip>
+                      )}
                       <Tooltip title="Biên bản">
                         <Button
                           type="text"
@@ -424,6 +438,8 @@ export function MeetingsPage({ user }: Props) {
           placeholder="Ghi chú cuộc họp"
         />
       </Modal>
+
+      <SendMeetingModal meeting={sendingMeeting} onClose={() => setSendingMeeting(null)} />
     </ModuleLayout>
   );
 }

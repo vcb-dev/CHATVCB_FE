@@ -7,11 +7,12 @@ import {
   DesktopOutlined,
   FileTextOutlined,
   PushpinOutlined,
+  SendOutlined,
   SmileOutlined,
   TeamOutlined,
   VideoCameraOutlined,
 } from '@ant-design/icons';
-import { Avatar, Button, Popover, Tooltip, message } from 'antd';
+import { Avatar, Button, Popover, Space, Tooltip, message } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, fileSrc } from '@/api/client';
 import { closeSocket, connectSocket } from '@/api/socket';
@@ -24,6 +25,7 @@ import {
   type SideTab,
 } from './components/MeetingSidePanel';
 import { PeerHostMenu } from './components/PeerHostMenu';
+import { SendMeetingModal } from './components/SendMeetingModal';
 import { openCamera } from './meet';
 
 type Signal = {
@@ -93,6 +95,7 @@ export function MeetingRoom({
   const [hands, setHands] = useState<{ userId: string; name: string }[]>([]);
   const [reacts, setReacts] = useState<FloatReact[]>([]);
   const [elapsed, setElapsed] = useState('00:00');
+  const [sendOpen, setSendOpen] = useState(false);
 
   const mediaStateRef = useRef({ micOn, camOn, sharing });
   mediaStateRef.current = { micOn, camOn, sharing };
@@ -974,15 +977,20 @@ export function MeetingRoom({
             {elapsed} · ID {meeting.code} · {tiles} người
           </small>
         </div>
-        <Button
-          icon={<CopyOutlined />}
-          onClick={() => {
-            void navigator.clipboard.writeText(meeting.code);
-            message.success('Đã copy mã họp.');
-          }}
-        >
-          Copy mã
-        </Button>
+        <Space size={8}>
+          <Button
+            icon={<CopyOutlined />}
+            onClick={() => {
+              void navigator.clipboard.writeText(meeting.code);
+              message.success('Đã copy mã họp.');
+            }}
+          >
+            Copy mã
+          </Button>
+          <Button icon={<SendOutlined />} onClick={() => setSendOpen(true)}>
+            Gửi vào chat
+          </Button>
+        </Space>
       </header>
       <div className="meet-stage">
         {activeSpotlightId && tiles > 1 ? (
@@ -1196,6 +1204,7 @@ export function MeetingRoom({
           </Tooltip>
         )}
       </footer>
+      <SendMeetingModal meeting={sendOpen ? meeting : null} onClose={() => setSendOpen(false)} />
     </div>
   );
 }

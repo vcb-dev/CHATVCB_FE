@@ -44,6 +44,7 @@ export const queryKeys = {
   docsGoogleStatus: ['docs-google-status'] as const,
   meetings: ['meetings'] as const,
   meetingByCode: (code: string) => ['meetings', 'code', code] as const,
+  sendMeetingRooms: ['send-meeting-rooms'] as const,
   mailAccounts: ['mail', 'accounts'] as const,
   mailInbox: (accountId: string) => ['mail', 'inbox', accountId] as const,
   mailMessage: (accountId: string, uid: string) => ['mail', 'message', accountId, uid] as const,

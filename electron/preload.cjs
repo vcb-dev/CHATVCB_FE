@@ -37,4 +37,11 @@ contextBridge.exposeInMainWorld('chatvcb', {
     ipcRenderer.on('chatvcb:open-room', listener);
     return () => ipcRenderer.removeListener('chatvcb:open-room', listener);
   },
+  onLoginCallback(handler) {
+    const listener = (_event, url) => handler(url);
+    ipcRenderer.on('chatvcb:login-callback', listener);
+    // Deep link tới lúc trang chưa tải xong (mở app bằng chính liên kết đó) được main giữ lại
+    ipcRenderer.send('chatvcb:login-ready');
+    return () => ipcRenderer.removeListener('chatvcb:login-callback', listener);
+  },
 });

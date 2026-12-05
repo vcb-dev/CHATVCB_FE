@@ -10,6 +10,12 @@ import {
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useMemo, useState } from "react";
+import { useDepartmentsQuery } from "@/features/departments/hooks/useDepartmentsQuery";
+import { EmployeeImportButton } from "./components/EmployeeImportButton";
+import { ManagerCell } from "@/features/user-managers/components/ManagerCell";
+import { ManagerSyncButton } from "@/features/user-managers/components/ManagerSyncButton";
+import type { UserManagerLink } from "@/features/user-managers/types";
+import { DEPARTMENT_FILTER_UNASSIGNED } from "@/lib/hrConstants";
 import type { EmployeeProfile } from "./types";
 import { ModuleLayout } from "@/components/ModuleLayout";
 import { PageHeader } from "@/components/PageHeader";
@@ -17,27 +23,46 @@ import { ContentCard } from "@/components/ContentCard";
 
 interface Props {
   employees: EmployeeProfile[];
+  /** Manager of each person, by user id */
+  managerLinks: Map<string, UserManagerLink>;
+  /** Show the "read managers from HRM" button */
+  canSyncManagers?: boolean;
+  /** Show the "create accounts from HRM" button */
+  canImportEmployees?: boolean;
   canCreate?: boolean;
   onOpen: (id: string) => void;
   onCreate?: () => void;
   canExport?: boolean;
+  /** Search text to start with, e.g. the email of someone just added */
+  initialQuery?: string;
 }
+
+type AccountFilter = "active" | "inactive";
 
 export function EmployeeListView({
   employees,
+  managerLinks,
+  canSyncManagers,
+  canImportEmployees,
   canCreate,
   onOpen,
   onCreate,
   canExport,
+  initialQuery = "",
 }: Props) {
-  const [query, setQuery] = useState("");
+  const { data: orgDepartments = [] } = useDepartmentsQuery();
+  const [query, setQuery] = useState(initialQuery);
   const [department, setDepartment] = useState<string | null>(null);
+  const [account, setAccount] = useState<AccountFilter | null>(null);
   const [contract, setContract] = useState<string | null>(null);
   const [employmentStatus, setEmploymentStatus] = useState<string | null>(null);
 
-  const departments = useMemo(
-    () => [...new Set(employees.map((e) => e.department))].sort(),
-    [employees],
+  const departmentOptions = useMemo(
+    () => [
+      ...orgDepartments.map((d) => ({ value: d.name, label: d.name })),
+      { value: DEPARTMENT_FILTER_UNASSIGNED, label: "Chưa gán phòng ban" },
+    ],
+    [orgDepartments],
   );
   const contracts = useMemo(
     () => [...new Set(employees.map((e) => e.contractType))].sort(),
@@ -51,7 +76,12 @@ export function EmployeeListView({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return employees.filter((item) => {
-      if (department && item.department !== department) return false;
+      if (department === DEPARTMENT_FILTER_UNASSIGNED) {
+        if (item.department) return false;
+      } else if (department && item.department !== department) {
+        return false;
+      }
+      if (account && item.isActive !== (account === "active")) return false;
       if (contract && item.contractType !== contract) return false;
       if (employmentStatus && item.employmentStatus !== employmentStatus)
         return false;
@@ -63,7 +93,7 @@ export function EmployeeListView({
         item.phone.includes(q)
       );
     });
-  }, [employees, query, department, contract, employmentStatus]);
+  }, [employees, query, department, account, contract, employmentStatus]);
 
   const stats = useMemo(
     () => ({
@@ -96,7 +126,12 @@ export function EmployeeListView({
               onOpen(row.id);
             }}
           >
-            <strong>{row.fullName}</strong>
+            <strong>
+              {row.fullName}
+              {!row.isActive ? (
+                <Tag style={{ marginInlineStart: 8 }}>Ngừng hoạt động</Tag>
+              ) : null}
+            </strong>
             <small>{row.email}</small>
           </button>
         </div>
@@ -112,6 +147,8 @@ export function EmployeeListView({
       title: "Phòng ban",
       dataIndex: "department",
       ellipsis: true,
+      render: (name: string) =>
+        name || <Tag color="gold">Chưa gán</Tag>,
     },
     {
       title: "Vị trí",
@@ -119,10 +156,10 @@ export function EmployeeListView({
       ellipsis: true,
     },
     {
-      title: "Quản lý",
-      dataIndex: "directManagerName",
-      ellipsis: true,
-      width: 140,
+      title: "Người quản lý",
+      key: "manager",
+      width: 170,
+      render: (_, row) => <ManagerCell link={managerLinks.get(row.id)} />,
     },
     {
       title: "Vào làm",
@@ -168,6 +205,8 @@ export function EmployeeListView({
           >
             Xuất file
           </Button>
+          {canSyncManagers ? <ManagerSyncButton /> : null}
+          {canImportEmployees ? <EmployeeImportButton /> : null}
           {canCreate && onCreate ? (
             <Button type="primary" icon={<UserAddOutlined />} onClick={onCreate}>
               Thêm nhân viên
@@ -190,7 +229,7 @@ export function EmployeeListView({
           style={{ minWidth: 150 }}
           value={department}
           onChange={setDepartment}
-          options={departments.map((d) => ({ value: d, label: d }))}
+          options={departmentOptions}
         />
         <Select
           allowClear
@@ -202,11 +241,22 @@ export function EmployeeListView({
         />
         <Select
           allowClear
-          placeholder="Trạng thái"
-          style={{ minWidth: 150 }}
+          placeholder="Tình trạng làm việc"
+          style={{ minWidth: 170 }}
           value={employmentStatus}
           onChange={setEmploymentStatus}
           options={employmentStatuses.map((c) => ({ value: c, label: c }))}
+        />
+        <Select
+          allowClear
+          placeholder="Trạng thái tài khoản"
+          style={{ minWidth: 170 }}
+          value={account}
+          onChange={setAccount}
+          options={[
+            { value: "active", label: "Đang hoạt động" },
+            { value: "inactive", label: "Ngừng hoạt động" },
+          ]}
         />
       </div>
     </PageHeader>
@@ -224,6 +274,7 @@ export function EmployeeListView({
           onRow={(row) => ({
             onClick: () => onOpen(row.id),
             className: "hr-table-row",
+            style: row.isActive ? undefined : { opacity: 0.6 },
           })}
         />
       </ContentCard>

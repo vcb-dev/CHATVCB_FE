@@ -89,6 +89,7 @@ export function useAdminMutations() {
       }: {
         id: string;
         name?: string;
+        email?: string;
         team?: string;
         isActive?: boolean;
       }) => api.updateAdminUser(id, input),

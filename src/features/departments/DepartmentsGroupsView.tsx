@@ -17,7 +17,6 @@ import {
   Select,
   Spin,
   Tag,
-  message,
 } from "antd";
 import { useMemo, useState, type Key } from "react";
 import { ModuleLayout } from "@/components/ModuleLayout";
@@ -37,7 +36,7 @@ import { useDepartmentGroupMutations } from "./hooks/useDepartmentGroupMutations
 import { useDepartmentMutations } from "./hooks/useDepartmentMutations";
 import { useDepartmentsQuery } from "./hooks/useDepartmentsQuery";
 import type { OrgDepartment, OrgGroup, OrgUnitStatus } from "./types";
-import { orgDepartmentMemberCount, orgStructureStats } from "./types";
+import { orgStructureStats } from "./types";
 
 type SortKey = "name-asc" | "name-desc" | "members-desc";
 
@@ -50,10 +49,6 @@ type GroupModalState =
   | { mode: "create"; department: OrgDepartment }
   | { mode: "edit"; department: OrgDepartment; group: OrgGroup }
   | null;
-
-function demoMembersAction() {
-  message.info("Gán thành viên vào nhóm — sẽ bổ sung sau.");
-}
 
 function statusLabel(status: OrgUnitStatus) {
   return status === "active" ? "Đang hoạt động" : "Ngưng";
@@ -119,7 +114,7 @@ export function DepartmentsGroupsView({
         case "name-desc":
           return b.name.localeCompare(a.name, "vi");
         case "members-desc":
-          return orgDepartmentMemberCount(b) - orgDepartmentMemberCount(a);
+          return b.memberCount - a.memberCount;
         default:
           return a.name.localeCompare(b.name, "vi");
       }
@@ -171,7 +166,6 @@ export function DepartmentsGroupsView({
     const payload = {
       name: values.name,
       leaderName: values.leaderName || undefined,
-      memberCount: values.memberCount,
       status: values.status,
     };
     if (groupModal.mode === "create") {
@@ -350,7 +344,7 @@ function departmentPanel(
     onDeleteGroup: (group: OrgGroup) => void;
   },
 ) {
-  const members = orgDepartmentMemberCount(dept);
+  const members = dept.memberCount;
   const groupCount = dept.groups.length;
 
   return {
@@ -449,16 +443,6 @@ function departmentPanel(
                   </td>
                   <td>
                     <div className="dept-row-actions">
-                      {actions.canUpdate ? (
-                        <Button
-                          type="link"
-                          size="small"
-                          className="dept-link"
-                          onClick={demoMembersAction}
-                        >
-                          + Thành viên
-                        </Button>
-                      ) : null}
                       {actions.canUpdate ? (
                         <Button
                           type="text"

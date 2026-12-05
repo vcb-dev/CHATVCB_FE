@@ -64,3 +64,37 @@ export interface EmployeeProfile {
   vehicles: string;
   isActive: boolean;
 }
+
+/** HRM import: one working person on HRM, as the import dialog shows them */
+export interface EmployeeImportCandidate {
+  hrmId: string;
+  name: string;
+  email: string;
+  jobTitle: string | null;
+  department: string | null;
+  group: string | null;
+  /** Chat team the account would join (sale / traffic / kho) */
+  chatTeam: string;
+  /** Gets the test-phase password; false = Google sign-in only */
+  passwordLogin: boolean;
+  /** A ChatVCB account with this email already exists (left as it is) */
+  hasAccount: boolean;
+}
+
+export interface EmployeeImportPreview {
+  people: EmployeeImportCandidate[];
+  /** Working people on HRM without an email */
+  noEmail: number;
+  newDepartments: string[];
+  /** "Department › Group" */
+  newGroups: string[];
+}
+
+export interface EmployeeImportResult {
+  created: number;
+  skipped: number;
+  failed: { email: string; reason: string }[];
+  departmentsCreated: number;
+  groupsCreated: number;
+  managerSync: boolean;
+}

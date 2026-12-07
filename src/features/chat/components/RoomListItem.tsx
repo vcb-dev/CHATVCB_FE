@@ -9,6 +9,7 @@ import {
 import { memo } from 'react';
 import { UserAvatar } from '@/components/UserAvatar';
 import type { ConversationLabel, Room } from '@/types';
+import { countLabel } from '@/lib/text';
 import { formatRoomTime } from '../utils/datetime';
 import { useRoomSendFailed } from '../hooks/useOutbox';
 import type { useRoomPrefs } from '../hooks/useRoomPrefs';
@@ -126,7 +127,7 @@ function RoomListItemView(props: Props) {
                         : 'room-badge'
                   }
                 >
-                  {room.unreadCount > 99 ? '99+' : room.unreadCount}
+                  {countLabel(room.unreadCount)}
                 </span>
               ) : showMarkedDot ? (
                 <span className={muted ? 'room-unread-dot muted' : 'room-unread-dot'} />

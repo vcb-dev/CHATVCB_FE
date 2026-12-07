@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { countLabel } from '@/lib/text';
 
 export type ModuleSidebarItem = {
   key: string;
@@ -50,7 +51,7 @@ export function ModuleSidebar(props: {
                   )}
                   {typeof item.badge === 'number' && item.badge > 0 && (
                     <span className="ui-sidebar-badge">
-                      {item.badge > 99 ? '99+' : item.badge}
+                      {countLabel(item.badge)}
                     </span>
                   )}
                 </button>

@@ -15,11 +15,8 @@ async function invalidatePeople(queryClient: ReturnType<typeof useQueryClient>) 
 export function useCreateEmployeeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: {
-      fullName: string;
-      email: string;
-      password?: string;
-    }) => createEmployee(input),
+    mutationFn: (input: Partial<EmployeeProfile> & { roleIds?: string[] }) =>
+      createEmployee(input),
     onSuccess: async () => {
       await invalidatePeople(queryClient);
       message.success("Đã tạo nhân viên.");

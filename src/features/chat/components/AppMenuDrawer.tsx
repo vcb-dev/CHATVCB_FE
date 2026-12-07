@@ -27,6 +27,7 @@ import { installApp, needsIosInstallHint, usePwa } from '@/lib/pwa';
 import { visibleWorkspaces } from '@/lib/workspaces';
 import { useThemeMode, type ThemeMode } from '@/theme/themeMode';
 import type { User } from '@/types';
+import { countLabel } from '@/lib/text';
 import type { Workspace } from '../hooks/useWorkspace';
 
 const WORKSPACE_ICONS: Record<Workspace, typeof MessageOutlined> = {
@@ -150,7 +151,7 @@ export function AppMenuDrawer(props: {
         </span>
         <span className="app-menu-item-label">{item.label}</span>
         {badge > 0 ? (
-          <b className="app-menu-badge">{badge > 99 ? '99+' : badge}</b>
+          <b className="app-menu-badge">{countLabel(badge)}</b>
         ) : null}
       </button>
     );

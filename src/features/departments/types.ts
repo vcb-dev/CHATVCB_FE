@@ -13,16 +13,14 @@ export interface OrgDepartment {
   name: string;
   code: string;
   status: OrgUnitStatus;
+  /** Active people in the department, with or without a group */
+  memberCount: number;
   groups: OrgGroup[];
-}
-
-export function orgDepartmentMemberCount(dept: OrgDepartment): number {
-  return dept.groups.reduce((sum, g) => sum + g.memberCount, 0);
 }
 
 export function orgStructureStats(departments: OrgDepartment[]) {
   const groupCount = departments.reduce((n, d) => n + d.groups.length, 0);
-  const memberCount = departments.reduce((n, d) => n + orgDepartmentMemberCount(d), 0);
+  const memberCount = departments.reduce((n, d) => n + d.memberCount, 0);
   return {
     departmentCount: departments.length,
     groupCount,

@@ -55,12 +55,12 @@ export function UserFormModal({
         <FormField
           control={control}
           name="email"
-          label="Email / tài khoản"
-          rules={{ required: "Nhập email hoặc tài khoản" }}
+          label="Email Google (dùng để đăng nhập)"
+          rules={{ required: "Nhập email" }}
         >
-          <Input placeholder="sale4 hoặc sale4@chatvcb.vn" />
+          <Input placeholder="ten@gmail.com" autoComplete="off" spellCheck={false} />
         </FormField>
-        <FormField control={control} name="password" label="Mật khẩu">
+        <FormField control={control} name="password" label="Mật khẩu (chỉ cho app mobile)">
           <Input.Password placeholder="Trống = hệ thống tạo, hiện 1 lần" />
         </FormField>
         <FormField control={control} name="team" label="Team">

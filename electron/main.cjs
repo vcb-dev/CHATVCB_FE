@@ -12,6 +12,73 @@ const {
 const path = require('path');
 
 let mentionWin = null;
+let mainWin = null;
+
+// Đăng nhập Google chạy ở trình duyệt hệ thống rồi mở lại app bằng chatvcb://login?login_code=…
+const LOGIN_SCHEME = 'chatvcb';
+let pendingLoginUrl = null;
+let loginPageReady = false;
+
+if (process.defaultApp && process.argv.length >= 2) {
+  // Chạy dev (`electron .`): hệ điều hành phải gọi lại electron kèm đường dẫn app
+  app.setAsDefaultProtocolClient(LOGIN_SCHEME, process.execPath, [path.resolve(process.argv[1])]);
+} else {
+  app.setAsDefaultProtocolClient(LOGIN_SCHEME);
+}
+
+function findLoginUrl(argv) {
+  return argv.find((arg) => String(arg).startsWith(`${LOGIN_SCHEME}://`)) || null;
+}
+
+function deliverLoginUrl(url) {
+  if (!url) {
+    return;
+  }
+  if (!mainWin || mainWin.isDestroyed() || !loginPageReady) {
+    pendingLoginUrl = url;
+    return;
+  }
+  pendingLoginUrl = null;
+  if (mainWin.isMinimized()) {
+    mainWin.restore();
+  }
+  mainWin.show();
+  mainWin.focus();
+  mainWin.webContents.send('chatvcb:login-callback', url);
+}
+
+// Windows/Linux: deep link mở một tiến trình mới mang URL trong argv, dồn về cửa sổ đang chạy
+const hasInstanceLock = app.requestSingleInstanceLock();
+if (!hasInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, argv) => {
+    const url = findLoginUrl(argv);
+    if (url) {
+      deliverLoginUrl(url);
+    } else if (mainWin && !mainWin.isDestroyed()) {
+      if (mainWin.isMinimized()) {
+        mainWin.restore();
+      }
+      mainWin.focus();
+    }
+  });
+  pendingLoginUrl = findLoginUrl(process.argv);
+}
+
+// macOS gửi deep link qua open-url, có thể trước cả whenReady
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  deliverLoginUrl(url);
+});
+
+ipcMain.on('chatvcb:login-ready', (event) => {
+  if (!mainWin || event.sender !== mainWin.webContents) {
+    return;
+  }
+  loginPageReady = true;
+  deliverLoginUrl(pendingLoginUrl);
+});
 
 function escapeHtml(value) {
   return String(value)
@@ -105,6 +172,20 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
     },
+  });
+
+  mainWin = win;
+  loginPageReady = false;
+  // Tải lại trang: chờ LoginPage đăng ký lại rồi mới gửi deep link
+  win.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) {
+      loginPageReady = false;
+    }
+  });
+  win.on('closed', () => {
+    if (mainWin === win) {
+      mainWin = null;
+    }
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -240,6 +321,9 @@ if (process.platform === 'win32') {
 }
 
 app.whenReady().then(() => {
+  if (!hasInstanceLock) {
+    return;
+  }
   createWindow();
   watchAway();
   app.on('activate', () => {

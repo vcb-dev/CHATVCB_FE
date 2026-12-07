@@ -1,7 +1,12 @@
 import { Button, Flex, message as antMessage, Spin, Typography } from 'antd';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/api/client';
 import { SessionExpiredError } from '@/api/session';
+import {
+  exchangeLoginCode,
+  initialLoginError,
+  takeInitialLoginCode,
+} from '@/features/auth/googleLogin';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { MeetingSession } from '@/features/meetings/MeetingSession';
 import { parseMeetHash } from '@/features/meetings/meet';
@@ -26,8 +31,21 @@ export default function App() {
   const [meet, setMeet] = useState(() => parseMeetHash());
   const [sheet, setSheet] = useState(() => parseSheetHash());
 
-  const loadSession = useCallback(async () => {
+  const [loginError, setLoginError] = useState(initialLoginError);
+  const booted = useRef(false);
+
+  const loadSession = useCallback(async (loginCode?: string) => {
     setBoot('loading');
+    if (loginCode) {
+      try {
+        const session = await exchangeLoginCode(loginCode);
+        setUser(session.user);
+        setBoot('ready');
+        return;
+      } catch (err) {
+        setLoginError(err instanceof Error ? err.message : 'Không đăng nhập được.');
+      }
+    }
     try {
       const session = await api.session();
       setUser(session.user);
@@ -38,10 +56,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // StrictMode chạy effect hai lần: lần hai gọi session() song song với lúc đổi mã Google, 401 sẽ đăng xuất luôn
+    if (booted.current) {
+      return;
+    }
+    booted.current = true;
     // Dọn dữ liệu phiên của bản cũ
     localStorage.removeItem('chatvcb.token');
     localStorage.removeItem('chatvcb.user');
-    void loadSession();
+    void loadSession(takeInitialLoginCode());
   }, [loadSession]);
 
   useEffect(() => {
@@ -50,6 +73,8 @@ export default function App() {
       setSheet(parseSheetHash());
     };
     const onUnauthorized = () => {
+      // Logged out without the logout button (session expired or revoked): stop this device's push too
+      void dropPushSubscription({ server: false });
       queryClient.clear();
       setUser(null);
     };
@@ -95,7 +120,13 @@ export default function App() {
           </Flex>
         </div>
       ) : !user ? (
-        <LoginPage onLoggedIn={(next) => setUser(next.user)} />
+        <LoginPage
+          initialError={loginError}
+          onLoggedIn={(next) => {
+            setLoginError('');
+            setUser(next.user);
+          }}
+        />
       ) : (
         <Suspense
           fallback={

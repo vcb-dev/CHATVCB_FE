@@ -12,6 +12,7 @@ import type {
   ToolKind,
 } from '@/types';
 import { ACCEPT_IMAGES } from '@/lib/image';
+import { isImeComposing } from '@/lib/keyboard';
 import { canAssignTask } from '@/lib/tasks';
 import { ACCEPT_FILES } from '../utils/attachments';
 import { applyEmoticon, withTrailingEmoticon } from '../utils/emoticons';
@@ -134,7 +135,7 @@ export function Composer(props: {
   // Popup @ đang mở thì rc-mentions tự không gọi onPressEnter (Enter để chọn người),
   // nên ở đây chỉ còn chặn Enter của bộ gõ IME đang ghép chữ.
   function shouldSkipSend(event: KeyboardEvent<HTMLTextAreaElement>) {
-    return event.nativeEvent.isComposing || event.keyCode === 229;
+    return isImeComposing(event);
   }
 
   // rc-mentions mở popup ở mọi dấu `@` và chỉ coi dấu cách là hết tag; ở đây chỉ mở khi `@`

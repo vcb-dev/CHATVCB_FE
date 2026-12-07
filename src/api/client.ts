@@ -81,6 +81,7 @@ import type {
   TaskStatus,
   TeamCount,
   User,
+  UserNote,
 } from "@/types";
 import { API_URL, authHeaders, authedFetch, setCsrf } from "./session";
 
@@ -1379,6 +1380,26 @@ export const api = {
   deleteNote(roomId: string, noteId: string) {
     return request<void>(`/rooms/${roomId}/notes/${noteId}`, {
       method: "DELETE",
+    });
+  },
+
+  userNotes() {
+    return request<UserNote[]>("/user-notes");
+  },
+  saveMyNote(input: { text: string; gifUrl?: string }) {
+    return request<UserNote>("/user-notes/me", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  },
+  deleteMyNote() {
+    return request<void>("/user-notes/me", { method: "DELETE" });
+  },
+  /** Adds one reaction; repeatable and never removable. Returns my new count for that emoji. */
+  reactNote(noteId: string, emoji: string) {
+    return request<{ emoji: string; count: number }>(`/user-notes/${noteId}/reactions`, {
+      method: "POST",
+      body: JSON.stringify({ emoji }),
     });
   },
 

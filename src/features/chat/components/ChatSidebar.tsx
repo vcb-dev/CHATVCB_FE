@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from 
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
-import type { ConversationLabel, LastSeenMap, PageMeta, PresenceUser, Room, User } from '@/types';
+import type { ConversationLabel, LastSeenMap, PageMeta, PresenceUser, Room, User, UserNote } from '@/types';
 import type { useRoomPrefs } from '../hooks/useRoomPrefs';
 import type { Drafts } from '../utils/drafts';
 import { EmptyState } from '@/components/EmptyState';
@@ -12,6 +12,7 @@ import { LoadingState } from '@/components/LoadingState';
 import { MenuButton } from '@/components/MenuButton';
 import { lastSeenShort } from '../utils/presence';
 import { countUnreadRooms, filterRooms, isDirectRoom, type RoomFilter } from '../utils/rooms';
+import type { NoteViewTarget } from '../utils/userNotes';
 import { LabelManagerModal } from './LabelManagerModal';
 import { OnlineStrip } from './OnlineStrip';
 import { RoomFilterBar } from './RoomFilterBar';
@@ -37,6 +38,8 @@ export function ChatSidebar(props: {
   isRoomOnline: (room: Room) => boolean;
   lastSeen: LastSeenMap;
   now: number;
+  notes: { mine: UserNote | null; byUser: Map<string, UserNote> };
+  onOpenNote: (target: NoteViewTarget) => void;
   onSearchTextChange: (value: string) => void;
   onSelectRoom: (room: Room) => void;
   onOpenRoom: (room: Room) => void;
@@ -170,7 +173,11 @@ export function ChatSidebar(props: {
             user={user}
             onlineUsers={props.onlineUsers}
             rooms={rooms}
+            notes={props.notes}
+            lastSeen={props.lastSeen}
+            now={props.now}
             onOpenRoom={props.onOpenRoom}
+            onOpenNote={props.onOpenNote}
           />
           <RoomFilterBar
             filter={filter}

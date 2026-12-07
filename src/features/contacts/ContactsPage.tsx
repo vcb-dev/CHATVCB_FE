@@ -11,7 +11,7 @@ import { ModuleLayout } from '@/components/ModuleLayout';
 import { PageHeader } from '@/components/PageHeader';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import type { DirectoryUser, PageMeta, Room } from '@/types';
+import type { DirectoryUser, PageMeta, Room, UserNote } from '@/types';
 import { ContactsGroups } from './components/ContactsGroups';
 import { groupByLetter } from './utils/contacts';
 import { contactGroups } from './utils/groups';
@@ -20,6 +20,8 @@ type ContactsTab = 'friends' | 'groups';
 
 type Props = {
   onlineUserIds: Set<string>;
+  /** Ghi chú kiểu Messenger còn hạn của từng người (không gồm của mình). */
+  notesByUser: Map<string, UserNote>;
   /** Danh sách phòng của chat (chia trang); tab Nhóm lọc ra các nhóm từ đây. */
   rooms: Room[];
   roomsMeta: PageMeta;
@@ -36,7 +38,7 @@ function tabLabel(label: string, count: number | undefined): string {
 }
 
 /** Danh bạ giống app mobile: tab Bạn bè (A-Z) và Nhóm, ô tìm ngay dưới tab. */
-export function ContactsPage({ onlineUserIds, onViewProfile, onOpenRoom, ...props }: Props) {
+export function ContactsPage({ onlineUserIds, notesByUser, onViewProfile, onOpenRoom, ...props }: Props) {
   const [tab, setTab] = useState<ContactsTab>('friends');
   const [searchText, setSearchText] = useState('');
   const [groupSearch, setGroupSearch] = useState('');
@@ -158,6 +160,9 @@ export function ContactsPage({ onlineUserIds, onViewProfile, onOpenRoom, ...prop
                     <span className="contacts-info">
                       <strong>{person.name}</strong>
                       <small>{person.email}</small>
+                      {notesByUser.get(person.id) ? (
+                        <small className="contacts-note">💬 {notesByUser.get(person.id)?.text || 'GIF'}</small>
+                      ) : null}
                     </span>
                   </button>
                   <Button

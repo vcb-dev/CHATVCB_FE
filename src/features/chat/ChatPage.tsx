@@ -42,6 +42,8 @@ import { AppMenuDrawer } from './components/AppMenuDrawer';
 import { NotifyPrompt } from './components/NotifyPrompt';
 import { NewChatModal } from './components/NewChatModal';
 import { NoteModal } from './components/NoteModal';
+import { UserNoteComposer } from './components/UserNoteComposer';
+import { UserNoteViewer } from './components/UserNoteViewer';
 import { PinBar } from './components/PinBar';
 import { SelectionBar } from './components/SelectionBar';
 import { PollCreateModal } from './components/PollCreateModal';
@@ -68,6 +70,7 @@ import { isTemp } from './utils/messageCache';
 import { useRoomPrefs } from './hooks/useRoomPrefs';
 import { LastSeenContext, useLastSeen } from './hooks/useLastSeen';
 import { useRoomTools } from './hooks/useRoomTools';
+import { useUserNotes } from './hooks/useUserNotes';
 import { TaskDueToasts } from '@/features/work/components/TaskDueToasts';
 import { useWorkspace, type Workspace } from './hooks/useWorkspace';
 import { DropOverlay } from './components/DropOverlay';
@@ -87,6 +90,7 @@ import {
   type Presence,
 } from './utils/presence';
 import { countAlertingRooms, countUnreadRooms, isDirectRoom } from './utils/rooms';
+import type { NoteViewTarget } from './utils/userNotes';
 
 type Props = {
   user: User;
@@ -430,16 +434,28 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   const { lastSeen: rawLastSeen, now } = useLastSeen();
   // Chặn một chiều nào thì hai bên không thấy trạng thái hoạt động của nhau (như Messenger)
   const hiddenKey = hiddenPresenceKey(rooms);
+  const hiddenUsers = useMemo(() => new Set(hiddenKey ? hiddenKey.split(',') : []), [hiddenKey]);
   const { onlineUserIds, onlineUsers, roomOnline, lastSeen } = useMemo(
     () =>
-      hidePresence(new Set(hiddenKey ? hiddenKey.split(',') : []), {
+      hidePresence(hiddenUsers, {
         onlineUserIds: rawOnlineUserIds,
         onlineUsers: rawOnlineUsers,
         roomOnline: chat.online,
         lastSeen: rawLastSeen,
       }),
-    [hiddenKey, rawOnlineUserIds, rawOnlineUsers, chat.online, rawLastSeen],
+    [hiddenUsers, rawOnlineUserIds, rawOnlineUsers, chat.online, rawLastSeen],
   );
+  // Ghi chú kiểu Messenger: chặn nhau thì ẩn như trạng thái hoạt động
+  const userNotes = useUserNotes(hiddenUsers, now);
+  const [noteView, setNoteView] = useState<NoteViewTarget | null>(null);
+  // Always show the latest copy (reactions change); a note that expired or was removed closes the viewer
+  const viewedNoteId = noteView?.kind === 'view' ? noteView.note.id : null;
+  const viewedNote = viewedNoteId ? (userNotes.notes.find((n) => n.id === viewedNoteId) ?? null) : null;
+  useEffect(() => {
+    if (viewedNoteId && !viewedNote && !userNotes.isPending) {
+      setNoteView(null);
+    }
+  }, [viewedNoteId, viewedNote, userNotes.isPending]);
   const onAssigned = (created: ChatMessage) => {
     if (created.roomId === roomId) {
       chat.appendMessage(created);
@@ -564,6 +580,8 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
           onOpenCloud={tools.openCloud}
           lastSeen={lastSeen}
           now={now}
+          notes={userNotes}
+          onOpenNote={setNoteView}
           prefs={roomPrefs}
           drafts={composer.drafts}
         />
@@ -704,6 +722,7 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
       ) : workspace === 'contacts' ? (
         <ContactsPage
           onlineUserIds={onlineUserIds}
+          notesByUser={userNotes.byUser}
           rooms={rooms}
           roomsMeta={roomList.roomsMeta}
           loadingOlderRooms={roomList.loadingOlderRooms}
@@ -889,6 +908,13 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
           tools.setToolModal(null);
           tools.setOpenNote(null);
         }}
+      />
+      <UserNoteComposer open={noteView?.kind === 'compose'} user={user} onClose={() => setNoteView(null)} />
+      <UserNoteViewer
+        note={viewedNote}
+        onClose={() => setNoteView(null)}
+        onCompose={() => setNoteView({ kind: 'compose' })}
+        onOpenRoom={roomList.openRoom}
       />
       <TaskModal
         open={tools.toolModal === 'task'}

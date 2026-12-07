@@ -2,16 +2,13 @@ import { message } from 'antd';
 import { useMemo, useState } from 'react';
 import { api } from '@/api/client';
 import { UserAvatar } from '@/components/UserAvatar';
-import type { PresenceUser, Room, User } from '@/types';
+import type { LastSeenMap, PresenceUser, Room, User, UserNote } from '@/types';
+import { lastSeenShort } from '../utils/presence';
 import { isDirectRoom } from '../utils/rooms';
+import { reactionSummary, stripEntries, type NoteViewTarget } from '../utils/userNotes';
+import { NoteBubble } from './NoteBubble';
 
 const MAX_ONLINE = 12;
-
-type OnlineEntry = {
-  id: string;
-  name: string;
-  avatarUrl?: string;
-};
 
 function shortName(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -25,42 +22,39 @@ export function OnlineStrip(props: {
   user: User;
   onlineUsers: PresenceUser[];
   rooms: Room[];
+  notes: { mine: UserNote | null; byUser: Map<string, UserNote> };
+  lastSeen: LastSeenMap;
+  now: number;
   onOpenRoom: (room: Room) => void;
+  onOpenNote: (target: NoteViewTarget) => void;
 }) {
-  const { user, onlineUsers, rooms, onOpenRoom } = props;
+  const { user, onlineUsers, rooms, notes, onOpenRoom, onOpenNote } = props;
   const [openingId, setOpeningId] = useState<string | null>(null);
 
-  const items = useMemo(() => {
-    // presence.online không có ảnh đại diện: lấy ảnh từ phòng 1-1 nếu đã có.
-    const avatarOf = new Map<string, string | undefined>();
+  // presence.online không có ảnh đại diện: lấy ảnh từ phòng 1-1 nếu đã có, không thì từ ghi chú.
+  const avatarOf = useMemo(() => {
+    const map = new Map<string, string | undefined>();
     for (const r of rooms) {
       if (isDirectRoom(r) && r.peerUserId) {
-        avatarOf.set(r.peerUserId, r.avatarUrl);
+        map.set(r.peerUserId, r.avatarUrl);
       }
     }
+    return map;
+  }, [rooms]);
 
-    const list: OnlineEntry[] = [];
-    const seen = new Set<string>([user.id]);
-
-    for (const u of onlineUsers) {
-      if (seen.has(u.id)) {
-        continue;
-      }
-      seen.add(u.id);
-      list.push({ id: u.id, name: u.name, avatarUrl: avatarOf.get(u.id) });
-      if (list.length >= MAX_ONLINE) {
-        break;
-      }
-    }
-
-    return list;
-  }, [user.id, onlineUsers, rooms]);
-
-  if (items.length === 0) {
-    return null;
-  }
+  const items = useMemo(
+    () => stripEntries({ meId: user.id, online: onlineUsers, notesByUser: notes.byUser, max: MAX_ONLINE }),
+    [user.id, onlineUsers, notes.byUser],
+  );
+  const mine = notes.mine;
+  const mineSummary = reactionSummary(mine?.reactions ?? []);
 
   async function handleUserClick(targetId: string) {
+    const note = notes.byUser.get(targetId);
+    if (note) {
+      onOpenNote({ kind: 'view', note });
+      return;
+    }
     if (openingId) {
       return;
     }
@@ -81,29 +75,63 @@ export function OnlineStrip(props: {
     <div className="online-strip">
       <div className="online-strip-title">Đang hoạt động</div>
       <div className="online-strip-list">
-        {items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="online-strip-item"
-            title={item.name}
-            aria-label={`Nhắn tin với ${item.name}`}
-            disabled={openingId === item.id}
-            onClick={() => void handleUserClick(item.id)}
-          >
-            <div className="online-strip-avatar-wrap">
-              <UserAvatar
-                size={48}
-                className="avatar-initials"
-                src={item.avatarUrl}
-                name={item.name}
-                zoomable={false}
-                online
-              />
-            </div>
-            <span className="online-strip-name">{shortName(item.name)}</span>
-          </button>
-        ))}
+        <button
+          type="button"
+          className="online-strip-item mine"
+          title={mine ? 'Ghi chú của bạn' : 'Tạo ghi chú'}
+          aria-label={mine ? 'Xem ghi chú của bạn' : 'Tạo ghi chú'}
+          onClick={() => onOpenNote(mine ? { kind: 'view', note: mine } : { kind: 'compose' })}
+        >
+          <span className="online-strip-note-slot">
+            <NoteBubble note={mine} placeholder="Chia sẻ suy nghĩ…" />
+          </span>
+          <div className="online-strip-avatar-wrap">
+            <UserAvatar
+              size={48}
+              className="avatar-initials"
+              src={user.avatarUrl}
+              name={user.name}
+              zoomable={false}
+            />
+            {mineSummary.count > 0 ? (
+              <span className="note-react-badge">
+                {mineSummary.top} {mineSummary.count}
+              </span>
+            ) : null}
+          </div>
+          <span className="online-strip-name">Ghi chú của bạn</span>
+        </button>
+        {items.map((item) => {
+          const note = notes.byUser.get(item.id);
+          const offlineLabel = item.online ? '' : lastSeenShort(false, props.lastSeen[item.id], props.now);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className="online-strip-item"
+              title={item.name}
+              aria-label={note ? `Xem ghi chú của ${item.name}` : `Nhắn tin với ${item.name}`}
+              disabled={openingId === item.id}
+              onClick={() => void handleUserClick(item.id)}
+            >
+              <span className="online-strip-note-slot">
+                <NoteBubble note={note ?? null} />
+              </span>
+              <div className="online-strip-avatar-wrap">
+                <UserAvatar
+                  size={48}
+                  className="avatar-initials"
+                  src={avatarOf.get(item.id) || note?.avatarUrl}
+                  name={item.name}
+                  zoomable={false}
+                  online={item.online}
+                />
+                {offlineLabel ? <span className="room-last-seen">{offlineLabel}</span> : null}
+              </div>
+              <span className="online-strip-name">{shortName(item.name)}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

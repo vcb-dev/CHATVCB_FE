@@ -18,7 +18,8 @@ export function canForward(message: ChatMessage): boolean {
 }
 
 export async function forwardMessage(message: ChatMessage, roomId: string): Promise<ChatMessage> {
-  if (message.rich) {
+  // A note reply makes no sense in another room: forward only the reply text (kept in `content`)
+  if (message.rich && message.rich.type !== 'noteReply') {
     return api.sendMessage(roomId, '', undefined, undefined, undefined, undefined, message.rich);
   }
   if ((message.images ?? []).length > 1) {

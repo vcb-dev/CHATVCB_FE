@@ -105,7 +105,8 @@ function MessageRowView(props: Props) {
   const isTask = Boolean(message.task && !message.recalled);
   const isReport = Boolean(message.report && !message.recalled);
   const hasText = Boolean(message.content && !message.recalled) && !isPoll && !isRich && !isTask && !isReport;
-  const isCardTypeRich = Boolean(isRich && message.rich?.type !== 'sticker');
+  // A note reply reads like a text message, so it keeps the text bubble
+  const isCardTypeRich = Boolean(isRich && message.rich?.type !== 'sticker' && message.rich?.type !== 'noteReply');
   const hasCard = Boolean(isTask || isPoll || isReport || isCardTypeRich || (hasFile && !hasVoice));
   const sticker =
     (!hasImage && !album && !hasFile && hasText && isStickerText(message.content)) ||

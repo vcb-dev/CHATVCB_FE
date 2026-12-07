@@ -1,6 +1,7 @@
 import { DownOutlined } from '@ant-design/icons';
 import { Dropdown, type MenuProps } from 'antd';
 import type { ConversationLabel } from '@/types';
+import { countLabel } from '@/lib/text';
 import type { RoomFilter } from '../utils/rooms';
 
 export function RoomFilterBar(props: {
@@ -76,7 +77,7 @@ export function RoomFilterBar(props: {
           <span>Chưa đọc</span>
           {unreadCount > 0 ? (
             <span className="room-filter-badge">
-              {unreadCount > 99 ? '99+' : unreadCount}
+              {countLabel(unreadCount)}
             </span>
           ) : null}
         </button>

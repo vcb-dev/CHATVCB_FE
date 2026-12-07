@@ -24,6 +24,14 @@
       "dist/**/*",
       "electron/**/*"
     ],
+    "protocols": [
+      {
+        "name": "CHATVCB Login",
+        "schemes": [
+          "chatvcb"
+        ]
+      }
+    ],
     "mac": {
       "target": [
         "dmg",

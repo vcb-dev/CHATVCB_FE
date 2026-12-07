@@ -232,6 +232,7 @@ export function UsersView({ user, tabs }: UsersViewProps) {
           await mutations.updateUser.mutateAsync({
             id: editing.id,
             name: values.name,
+            email: values.email.trim(),
             team: values.team,
           });
           if (canAssignRole) {

@@ -1,6 +1,8 @@
 // Tab trình duyệt giống Messenger: tiêu đề "(3) CHATVCB" + chấm đỏ trên favicon đếm số cuộc
 // trò chuyện chưa đọc; tin mới đến lúc đang ở tab khác thì tiêu đề nhấp nháy tên người gửi.
 // Bản Electron không có tab nên số này lên badge ở Dock; bản web cài như app (PWA) lên badge trên icon app.
+import { countLabel } from './text';
+
 const BASE_TITLE = 'CHATVCB';
 // base './' ở bản Electron: đường dẫn tuyệt đối "/favicon.png" sẽ trỏ ra gốc ổ đĩa
 const ICON_URL = `${import.meta.env.BASE_URL}favicon.png`;
@@ -15,12 +17,8 @@ let alertShown = false;
 let flashTimer = 0;
 let iconLoad: Promise<HTMLImageElement> | null = null;
 
-function countLabel(count: number, max: number) {
-  return count > max ? `${max}+` : String(count);
-}
-
 function renderTitle() {
-  const base = unread > 0 ? `(${countLabel(unread, 99)}) ${BASE_TITLE}` : BASE_TITLE;
+  const base = unread > 0 ? `(${countLabel(unread)}) ${BASE_TITLE}` : BASE_TITLE;
   document.title = alertText && alertShown ? alertText : base;
 }
 

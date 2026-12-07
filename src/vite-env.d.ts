@@ -46,5 +46,7 @@ interface Window {
     setBadge?: (count: number) => void;
     /** Bật/tắt nảy icon Dock / nháy thanh tác vụ khi có cuộc gọi đến; app cài từ bản cũ không có hàm này */
     callAlert?: (on: boolean) => void;
+    /** Deep link chatvcb://login… sau khi đăng nhập Google ở trình duyệt hệ thống; app cài từ bản cũ không có hàm này */
+    onLoginCallback?: (handler: (url: string) => void) => () => void;
   };
 }

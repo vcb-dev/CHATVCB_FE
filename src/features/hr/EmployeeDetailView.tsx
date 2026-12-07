@@ -7,6 +7,15 @@ import {
 } from "@/features/departments/utils/departmentSelect";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CONSTANTS_ROLE } from "@/lib/common";
+import { ACCOUNT_STATUS_OPTIONS, CONTRACT_TYPE_OPTIONS } from "@/lib/hrConstants";
+import { ManagerSelect } from "@/features/user-managers/components/ManagerSelect";
+import { useUpdateUserManagerMutation } from "@/features/user-managers/hooks/useUserManagers";
+import type { UserManagerLink } from "@/features/user-managers/types";
+import {
+  managerChoiceOf,
+  managerHint,
+  managerInputOf,
+} from "@/features/user-managers/utils/managerChoice";
 import {
   ArrowLeftOutlined,
   BankOutlined,
@@ -26,6 +35,7 @@ import {
   Image,
   Form,
   Input,
+  Radio,
   Select,
   Tabs,
   Tag,
@@ -58,6 +68,12 @@ import { PageHeader } from "@/components/PageHeader";
 
 interface Props {
   profile: EmployeeProfile;
+  /** Viewer's own account id: a person cannot lock their own account */
+  currentUserId: string;
+  /** Saved manager; none = never read from HRM */
+  managerLink?: UserManagerLink;
+  /** HRM connected on the server */
+  hrmEnabled: boolean;
   canUpdate?: boolean;
   canReadSensitive?: boolean;
   canUpdateSensitive?: boolean;
@@ -89,8 +105,8 @@ const TAB_FIELDS: Record<TabKey, (keyof EmployeeProfile)[]> = {
     "department",
     "departmentGroup",
     "managementBlockCode",
-    "directManagerName",
     "employmentStatus",
+    "isActive",
   ],
   personal: [
     "fullName",
@@ -141,6 +157,9 @@ function stripSensitivePatch(
 
 export function EmployeeDetailView({
   profile,
+  currentUserId,
+  managerLink,
+  hrmEnabled,
   canUpdate = false,
   canReadSensitive = false,
   canUpdateSensitive = false,
@@ -153,6 +172,9 @@ export function EmployeeDetailView({
   const form = useForm<EmployeeProfile>({ mode: "onChange" });
   const { reset, trigger, getValues, getFieldState, setFocus } = form;
   const [activeTab, setActiveTab] = useState<TabKey>("work");
+  const savedManager = managerChoiceOf(managerLink);
+  const [managerChoice, setManagerChoice] = useState(savedManager);
+  const updateManager = useUpdateUserManagerMutation();
 
   useEffect(() => {
     setDraft(profile);
@@ -198,10 +220,36 @@ export function EmployeeDetailView({
     const merged = { ...profile, ...patch } as EmployeeProfile;
     setDraft(merged);
     reset(merged);
+    // The manager lives in its own table: saved separately, with the work tab
+    if (activeTab === "work" && managerChoice !== savedManager) {
+      try {
+        await updateManager.mutateAsync({
+          userId: profile.id,
+          input: managerInputOf(managerChoice),
+        });
+      } catch (err) {
+        message.error(
+          `Chưa lưu được người quản lý: ${err instanceof Error ? err.message : "lỗi không xác định"}`,
+        );
+        return;
+      }
+    }
     setEditing(false);
   }
 
+  function startEdit() {
+    setManagerChoice(savedManager);
+    setEditing(true);
+  }
+
   const data = editing ? draft : profile;
+  const isSelf = profile.id === currentUserId;
+  const manager: WorkManager = {
+    link: managerLink,
+    hrmEnabled,
+    choice: editing ? managerChoice : savedManager,
+    onChange: setManagerChoice,
+  };
   const { data: orgDepartments = [] } = useDepartmentsQuery();
 
   const detailHeader = (
@@ -225,6 +273,7 @@ export function EmployeeDetailView({
           <Tag color={data.employmentStatus === "Nghỉ việc" ? "red" : "green"}>
             {data.employmentStatus}
           </Tag>
+          {!data.isActive ? <Tag>Ngừng hoạt động</Tag> : null}
         </div>
       }
       actions={
@@ -233,7 +282,7 @@ export function EmployeeDetailView({
             <Button onClick={cancelEdit}>Hủy</Button>
             <Button
               type="primary"
-              loading={saveLoading}
+              loading={saveLoading || updateManager.isPending}
               onClick={() => void saveEdit()}
             >
               Lưu thay đổi
@@ -243,7 +292,7 @@ export function EmployeeDetailView({
           <Button
             type="primary"
             icon={<EditOutlined />}
-            onClick={() => setEditing(true)}
+            onClick={startEdit}
           >
             Chỉnh sửa
           </Button>
@@ -288,7 +337,8 @@ export function EmployeeDetailView({
                   {tabContent(key, data, editing, form, orgDepartments, {
                     canReadSensitive,
                     canUpdateSensitive,
-                  })}
+                    isSelf,
+                  }, manager)}
                 </div>
               ))
             ) : (
@@ -296,7 +346,8 @@ export function EmployeeDetailView({
                 {tabContent(activeTab, data, editing, form, orgDepartments, {
                   canReadSensitive,
                   canUpdateSensitive,
-                })}
+                  isSelf,
+                }, manager)}
               </div>
             )}
           </div>
@@ -329,7 +380,12 @@ function tabContent(
   editing: boolean,
   _form: UseFormReturn<EmployeeProfile>,
   orgDepartments: OrgDepartment[],
-  access: { canReadSensitive: boolean; canUpdateSensitive: boolean },
+  access: {
+    canReadSensitive: boolean;
+    canUpdateSensitive: boolean;
+    isSelf: boolean;
+  },
+  manager: WorkManager,
 ) {
   switch (key) {
     case "work":
@@ -338,6 +394,8 @@ function tabContent(
           data={data}
           editing={editing}
           orgDepartments={orgDepartments}
+          isSelf={access.isSelf}
+          manager={manager}
         />
       );
     case "personal":
@@ -367,17 +425,31 @@ function tabContent(
   }
 }
 
+/** Manager select state for the work tab (saved apart from the profile) */
+interface WorkManager {
+  link: UserManagerLink | undefined;
+  hrmEnabled: boolean;
+  /** "hrm", "none" or an account id */
+  choice: string;
+  onChange: (choice: string) => void;
+}
+
 function WorkTab({
   data,
   editing,
   orgDepartments,
+  isSelf,
+  manager,
 }: {
   data: EmployeeProfile;
   editing: boolean;
   orgDepartments: OrgDepartment[];
+  isSelf: boolean;
+  manager: WorkManager;
 }) {
   const { control, setValue } = useFormContext<EmployeeProfile>();
   const departmentWatch = useWatch({ control, name: "department" });
+  const activeWatch = useWatch({ control, name: "isActive" });
   const { data: adminUsers = [] } = useAdminUsersQuery();
   const leaderOptions = adminUsers
     .filter((u) =>
@@ -395,22 +467,12 @@ function WorkTab({
       label: data.managementBlockCode,
     });
   }
-  const managerRoles: string[] = [
-    CONSTANTS_ROLE.MANAGER,
-    CONSTANTS_ROLE.BOD,
-  ];
-  const managerOptions = adminUsers
-    .filter((u) => u.roles.some((r) => managerRoles.includes(r.name)))
-    .map((u) => ({ value: u.name, label: u.name }));
-  if (
-    data.directManagerName &&
-    !managerOptions.some((o) => o.value === data.directManagerName)
-  ) {
-    managerOptions.push({
-      value: data.directManagerName,
-      label: data.directManagerName,
-    });
-  }
+  const hint = managerHint({
+    choice: manager.choice,
+    link: manager.link,
+    hrmEnabled: manager.hrmEnabled,
+    isNew: false,
+  });
   const departmentGroupOptions = groupSelectOptionsForDepartment(
     orgDepartments,
     departmentWatch ?? data.department,
@@ -425,9 +487,12 @@ function WorkTab({
       {!editing ? (
         <>
           <HrPersonRow
-            label="Quản lý trực tiếp"
-            name={data.directManagerName}
+            label="Người quản lý"
+            name={manager.link?.manager?.name ?? ""}
           />
+          <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+            {hint}
+          </Typography.Paragraph>
           <HrFieldGrid>
             <HrField label="Ngày bắt đầu làm việc" value={data.startDate} />
             <HrField label="Mã nhân viên" value={data.employeeCode} highlight />
@@ -443,6 +508,10 @@ function WorkTab({
             <HrField
               label="Tình trạng làm việc"
               value={data.employmentStatus}
+            />
+            <HrField
+              label="Trạng thái tài khoản"
+              value={data.isActive ? "Đang hoạt động" : "Ngừng hoạt động"}
             />
           </HrFieldGrid>
         </>
@@ -463,16 +532,7 @@ function WorkTab({
             <Input />
           </FormField>
           <FormField name="contractType" label="Loại hợp đồng">
-            <Select
-              options={[
-                { value: "Chính thức", label: "Chính thức" },
-                { value: "Thử việc", label: "Thử việc" },
-                {
-                  value: "Không xác định thời hạn",
-                  label: "Không xác định thời hạn",
-                },
-              ]}
-            />
+            <Select options={CONTRACT_TYPE_OPTIONS} />
           </FormField>
           <FormField name="jobTitle" label="Vị trí (HĐ)">
             <Select
@@ -518,15 +578,14 @@ function WorkTab({
               placeholder="Chọn trưởng nhóm"
             />
           </FormField>
-          <FormField name="directManagerName" label="Quản lý trực tiếp">
-            <Select
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              options={managerOptions}
-              placeholder="Chọn quản lý trực tiếp"
+          <Form.Item label="Người quản lý" extra={hint}>
+            <ManagerSelect
+              value={manager.choice}
+              onChange={manager.onChange}
+              personId={data.id}
+              savedManagerId={manager.link?.manager?.id}
             />
-          </FormField>
+          </Form.Item>
           <FormField name="employmentStatus" label="Tình trạng làm việc">
             <Select
               options={[
@@ -536,6 +595,19 @@ function WorkTab({
                 { value: "Đã nghỉ việc", label: "Đã nghỉ việc" },
               ]}
             />
+          </FormField>
+          <FormField
+            name="isActive"
+            label="Trạng thái tài khoản"
+            extra={
+              isSelf
+                ? "Không thể tự ngừng hoạt động tài khoản của chính mình."
+                : activeWatch === false
+                  ? "Không đăng nhập được (đăng xuất khỏi mọi thiết bị). Dữ liệu cũ vẫn giữ."
+                  : "Đăng nhập và dùng app như bình thường."
+            }
+          >
+            <Radio.Group options={ACCOUNT_STATUS_OPTIONS} disabled={isSelf} />
           </FormField>
         </HrFieldGrid>
       )}

@@ -1,5 +1,14 @@
 import { AdminRole, AdminUser, UserAccess } from "@/features/admin/types";
-import type { EmployeeProfile } from "@/features/hr/types";
+import type {
+  EmployeeImportPreview,
+  EmployeeImportResult,
+  EmployeeProfile,
+} from "@/features/hr/types";
+import type {
+  ManagerSyncStatus,
+  UserManagerInput,
+  UserManagerLink,
+} from "@/features/user-managers/types";
 import type {
   BlockedUser,
   ChatDocPage,
@@ -176,7 +185,15 @@ export function fileSrc(url: string) {
 }
 
 export const api = {
-  login(email: string, password: string) {
+  /** Trang Google của BE; web chuyển trang tới đây, desktop mở bằng trình duyệt hệ thống */
+  googleLoginUrl(client: "web" | "desktop") {
+    const base = API_URL.startsWith("http")
+      ? API_URL
+      : `${window.location.origin}${API_URL}`;
+    return `${base}/auth/google/start?client=${client}`;
+  },
+  /** Only the temporary MockEmailLogin uses this; the mobile app calls this BE API directly */
+  devPasswordLogin(email: string, password: string) {
     return keepCsrf(
       request<AuthSession>("/auth/login", {
         method: "POST",
@@ -184,11 +201,16 @@ export const api = {
       }),
     );
   },
-  register(name: string, email: string, password: string) {
+  /** Sign-in options the login screen shows (email form only while BE allows it) */
+  authProviders() {
+    return request<{ google: boolean; password: boolean }>("/auth/providers");
+  },
+  /** Đổi mã một lần BE trả về sau Google lấy phiên đăng nhập */
+  googleExchange(code: string) {
     return keepCsrf(
-      request<AuthSession>("/auth/register", {
+      request<AuthSession>("/auth/google/exchange", {
         method: "POST",
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ code }),
       }),
     );
   },
@@ -1078,6 +1100,8 @@ export const api = {
         name: string;
         code: string;
         status: "active" | "inactive";
+        /** Active people in the department, with or without a group */
+        memberCount: number;
         groups: {
           id: string;
           name: string;
@@ -1414,7 +1438,7 @@ export const api = {
   },
   updateAdminUser(
     id: string,
-    input: { name?: string; team?: string; isActive?: boolean },
+    input: { name?: string; email?: string; team?: string; isActive?: boolean },
   ) {
     return request<AdminUser>(`/admin/users/${id}`, {
       method: "PATCH",
@@ -1474,6 +1498,32 @@ export const api = {
     return request<EmployeeProfile>(`/employees/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
+    });
+  },
+
+  userManagers() {
+    return request<UserManagerLink[]>("/user-managers");
+  },
+  managerSyncStatus() {
+    return request<ManagerSyncStatus>("/user-managers/sync");
+  },
+  startManagerSync() {
+    return request<ManagerSyncStatus>("/user-managers/sync", { method: "POST" });
+  },
+  updateUserManager(userId: string, input: UserManagerInput) {
+    return request<UserManagerLink>(`/user-managers/${userId}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  },
+
+  employeeImportPreview() {
+    return request<EmployeeImportPreview>("/employees/import");
+  },
+  importEmployees(hrmIds: string[]) {
+    return request<EmployeeImportResult>("/employees/import", {
+      method: "POST",
+      body: JSON.stringify({ hrmIds }),
     });
   },
 };

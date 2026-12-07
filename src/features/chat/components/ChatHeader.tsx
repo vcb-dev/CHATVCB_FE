@@ -10,6 +10,7 @@ import { Button, Tooltip } from 'antd';
 import { MenuButton } from '@/components/MenuButton';
 import { UserAvatar } from '@/components/UserAvatar';
 import type { Room } from '@/types';
+import { countLabel } from '@/lib/text';
 import { lastSeenText } from '../utils/presence';
 
 export function ChatHeader(props: {
@@ -57,7 +58,7 @@ export function ChatHeader(props: {
           <ArrowLeftOutlined />
           {props.backBadge ? (
             <span className="chat-head-back-badge">
-              {props.backBadge > 99 ? '99+' : props.backBadge}
+              {countLabel(props.backBadge)}
             </span>
           ) : null}
         </button>

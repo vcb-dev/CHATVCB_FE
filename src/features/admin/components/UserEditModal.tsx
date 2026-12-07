@@ -19,6 +19,7 @@ interface UserEditModalProps {
   onClose: () => void;
   onSubmit: (values: {
     name: string;
+    email: string;
     team: string;
     roleIds: string[];
     effectivePermissions: string[];
@@ -37,6 +38,7 @@ export function UserEditModal({
 }: UserEditModalProps) {
   const { control, handleSubmit, reset } = useForm<{
     name: string;
+    email: string;
     team: string;
   }>({ mode: "onChange" });
   const [roleIds, setRoleIds] = useState<string[]>([]);
@@ -51,7 +53,7 @@ export function UserEditModal({
 
   useEffect(() => {
     if (!open || !user) return;
-    reset({ name: user.name, team: user.team });
+    reset({ name: user.name, email: user.email, team: user.team });
   }, [open, user, reset]);
 
   useEffect(() => {
@@ -109,11 +111,14 @@ export function UserEditModal({
           <FormField control={control} name="team" label="Team">
             <Input />
           </FormField>
-          {user ? (
-            <Form.Item label="Email">
-              <Input value={user.email} disabled />
-            </Form.Item>
-          ) : null}
+          <FormField
+            control={control}
+            name="email"
+            label="Email Google (dùng để đăng nhập)"
+            rules={{ required: "Nhập email" }}
+          >
+            <Input autoComplete="off" spellCheck={false} />
+          </FormField>
         </Form>
 
         {canAssignRole ? (

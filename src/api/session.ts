@@ -4,7 +4,7 @@ const REFRESH_LOCK = "chatvcb.refresh";
 const REFRESH_TIMEOUT_MS = 15000;
 const CSRF_REJECTED = "CSRF token không hợp lệ";
 const UNAVAILABLE = "Không kết nối được máy chủ";
-const NO_REFRESH_PATHS = ["/auth/login", "/auth/register"];
+const NO_REFRESH_PATHS = ["/auth/google/exchange", "/auth/login"];
 
 type RefreshResult = "ok" | "expired" | "unavailable";
 

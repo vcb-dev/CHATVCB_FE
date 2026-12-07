@@ -26,6 +26,7 @@ import { can, P } from '@/lib/access';
 import { avatarCoverGradient } from '@/lib/avatar';
 import { compressImage } from '@/lib/image';
 import { notifyGranted, toggleNotify } from '@/lib/notify';
+import { syncPushSubscription } from '@/lib/push';
 import type { User } from '@/types';
 
 type Props = {
@@ -105,6 +106,10 @@ export function ProfileDrawer({ open, user, onClose, onUpdated, onUnblock }: Pro
         return;
       }
       const result = await api.updateProfile(payload);
+      if (payload.password) {
+        // Changing the password ends every session and opens a new one here: bind this device's push to it
+        void syncPushSubscription();
+      }
       queryClient.setQueryData(queryKeys.me, result.user);
       onUpdated(result);
       reset({

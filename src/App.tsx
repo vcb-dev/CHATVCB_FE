@@ -73,6 +73,8 @@ export default function App() {
       setSheet(parseSheetHash());
     };
     const onUnauthorized = () => {
+      // Logged out without the logout button (session expired or revoked): stop this device's push too
+      void dropPushSubscription({ server: false });
       queryClient.clear();
       setUser(null);
     };

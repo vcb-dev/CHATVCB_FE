@@ -79,20 +79,25 @@ export function StickerButton({
   );
 }
 
-function StickerPanel({
+/** Without `onSticker`/`onPackSticker` the Sticker tab is hidden (e.g. Messenger-style notes take only emoji + GIF). */
+export function StickerPanel({
   onClose,
   onEmoji,
   onSticker,
   onPackSticker,
   onGif,
+  initialTab = 'emoji',
+  className,
 }: {
   onClose: () => void;
   onEmoji: (emoji: string) => void;
-  onSticker: (emoji: string) => void;
-  onPackSticker: (id: string) => void;
+  onSticker?: (emoji: string) => void;
+  onPackSticker?: (id: string) => void;
   onGif: (url: string) => void;
+  initialTab?: Tab;
+  className?: string;
 }) {
-  const [tab, setTab] = useState<Tab>('emoji');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [query, setQuery] = useState('');
   const gifQuery = useDebouncedValue(query);
   const gifResult = useQuery({
@@ -117,14 +122,16 @@ function StickerPanel({
       : '';
 
   return (
-    <div className="sticker-panel">
+    <div className={className ? `sticker-panel ${className}` : 'sticker-panel'}>
       <div className="sticker-tabs">
         <button type="button" className={tab === 'emoji' ? 'active' : ''} onClick={() => setTab('emoji')}>
           Emoji
         </button>
-        <button type="button" className={tab === 'sticker' ? 'active' : ''} onClick={() => setTab('sticker')}>
-          Sticker
-        </button>
+        {onSticker && onPackSticker ? (
+          <button type="button" className={tab === 'sticker' ? 'active' : ''} onClick={() => setTab('sticker')}>
+            Sticker
+          </button>
+        ) : null}
         <button type="button" className={tab === 'gif' ? 'active' : ''} onClick={() => setTab('gif')}>
           <GifOutlined /> GIF
         </button>
@@ -141,7 +148,7 @@ function StickerPanel({
           ))}
         </div>
       ) : null}
-      {tab === 'sticker' ? (
+      {tab === 'sticker' && onSticker && onPackSticker ? (
         <>
           <div className="sticker-pack-grid">
             {STICKER_PACK.map((item) => (

@@ -16,6 +16,7 @@ import { closeSocket, connectSocket } from '@/api/socket';
 import { applyNewsCommentCount, applyNewsReactions, refreshNewsCommentPreview } from '@/lib/newsCache';
 import { isChatVisible, notifyIncoming } from '@/lib/notify';
 import { onPushEndpointChange, pushEndpoint } from '@/lib/push';
+import { USER_NOTES_EVENT } from '@/lib/userNoteConstants';
 import type {
   GalleryPendingEvent,
   GalleryReviewedEvent,
@@ -464,6 +465,9 @@ export function useChatSocket(options: Options) {
     });
     socket.on('room.notes', (payload: RoomRefreshEvent) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notes(payload.roomId) });
+    });
+    socket.on(USER_NOTES_EVENT, () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.userNotes });
     });
     // Tin nhắn đã báo rồi nên ở đây chỉ làm mới danh sách, không thông báo lần nữa
     socket.on('task', (payload: TaskEvent) => {

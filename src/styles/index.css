@@ -4324,7 +4324,9 @@ button.app-menu-foot-item:hover {
   gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 2px;
+  /* The scroller clips everything outside it: leave room for the focus ring around each tile */
+  padding: 4px;
+  margin: 0 -4px;
 }
 
 .online-strip-list::-webkit-scrollbar {
@@ -4332,8 +4334,8 @@ button.app-menu-foot-item:hover {
 }
 
 .online-strip-item {
-  width: 56px;
-  flex: 0 0 56px;
+  width: 64px;
+  flex: 0 0 64px;
   padding: 2px 0;
   border: 0;
   background: transparent;
@@ -4371,6 +4373,344 @@ button.app-menu-foot-item:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Ghi chú kiểu Messenger: bong bóng trên avatar ở hàng Đang hoạt động */
+.online-strip-note-slot {
+  /* Fits a 2-line bubble (~36px) so it never pokes above the tile */
+  height: 40px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: -8px;
+  position: relative;
+  z-index: 1;
+}
+
+.note-bubble {
+  max-width: 64px;
+  padding: 4px 7px;
+  border-radius: 12px;
+  background: var(--ui-bg-panel);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow-1);
+  color: var(--ui-text);
+  font-size: 10.5px;
+  line-height: 1.25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+}
+
+.note-bubble::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  bottom: -5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ui-bg-panel);
+  border: 1px solid var(--ui-border);
+}
+
+.note-bubble.placeholder {
+  color: var(--ui-text-3);
+}
+
+.note-bubble-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+  text-align: center;
+}
+
+.note-bubble-gif {
+  height: 22px;
+  max-width: 50px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.note-bubble.large {
+  max-width: 260px;
+  padding: 10px 16px;
+  border-radius: 18px;
+  font-size: 15px;
+  line-height: 1.35;
+  gap: 6px;
+}
+
+.note-bubble.large::after {
+  left: 28px;
+  bottom: -8px;
+  width: 11px;
+  height: 11px;
+}
+
+.note-bubble.large .note-bubble-text {
+  -webkit-line-clamp: unset;
+  display: block;
+}
+
+.note-bubble.large .note-bubble-gif {
+  height: 96px;
+  max-width: 180px;
+}
+
+.note-react-badge {
+  position: absolute;
+  left: -4px;
+  bottom: -2px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--ui-bg-panel);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text-2);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.online-strip-item .room-last-seen {
+  border-color: var(--ui-bg-panel);
+}
+
+.online-strip-item:hover .room-last-seen {
+  border-color: var(--ui-bg-hover);
+}
+
+/* Ghi chú kiểu Messenger: modal Ghi chú mới và khung xem */
+.note-compose,
+.note-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.note-compose-bubble {
+  width: min(280px, 100%);
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.note-compose-bubble textarea,
+.note-compose-bubble textarea:focus {
+  text-align: center;
+  font-size: 15px;
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+  background: transparent;
+}
+
+.note-compose-gif {
+  position: relative;
+  display: inline-flex;
+}
+
+.note-compose-gif img {
+  max-height: 96px;
+  max-width: 180px;
+  border-radius: 10px;
+}
+
+.note-compose-gif button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg-panel);
+  color: var(--ui-text-2);
+  font-size: 10px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.note-compose-tools {
+  display: flex;
+  gap: 12px;
+}
+
+.sticker-panel.note-sticker-panel {
+  position: static;
+  width: 100%;
+  box-shadow: none;
+}
+
+.note-compose-hint,
+.note-view-meta,
+.note-view-empty {
+  margin: 0;
+  color: var(--ui-text-3);
+  font-size: 12px;
+  text-align: center;
+}
+
+.note-view-name {
+  font-size: 15px;
+  color: var(--ui-text);
+}
+
+/* Reaction tray of a note reuses the chat message tray (.msg-sheet-reactions / .msg-sheet-emoji).
+   Hover only grows the emoji (no background), so a filled circle always means "picked". */
+.note-react-row .msg-sheet-emoji:hover {
+  transform: scale(1.15);
+}
+
+.note-react-row .msg-sheet-emoji.picked {
+  animation: note-react-pop 0.28s ease-out;
+}
+
+@keyframes note-react-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.note-react-row .msg-sheet-emoji {
+  position: relative;
+}
+
+.note-react-count {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--ui-primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.note-react-hint {
+  margin-top: -4px;
+  font-size: 12px;
+  color: var(--ui-text-3);
+}
+
+.note-reply {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+}
+
+.note-view-section {
+  width: 100%;
+  border-top: 1px solid var(--ui-border);
+  padding-top: 10px;
+}
+
+.note-view-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text-2);
+  margin-bottom: 6px;
+}
+
+.note-reaction-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.note-reaction-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.note-reaction-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-text);
+}
+
+.note-reaction-emoji {
+  font-size: 18px;
+}
+
+.note-view-actions {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Ghi chú kiểu Messenger: tin trả lời ghi chú và dòng ghi chú trong Danh bạ */
+.note-reply-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.note-reply-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--ui-primary);
+  border-radius: 6px;
+  background: var(--ui-quote-bg);
+  max-width: 260px;
+}
+
+.note-reply-quote-head {
+  font-size: 12px;
+  color: var(--ui-text-3);
+}
+
+.note-reply-quote-text {
+  color: var(--ui-text-2);
+  word-break: break-word;
+}
+
+.note-reply-quote img {
+  max-height: 80px;
+  max-width: 140px;
+  border-radius: 8px;
+  align-self: flex-start;
+}
+
+.contacts-info small.contacts-note {
+  color: var(--ui-text-3);
+  font-size: 12px;
 }
 
 /* User Picker & New Chat */

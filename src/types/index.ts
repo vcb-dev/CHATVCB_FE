@@ -206,6 +206,33 @@ export type Reminder = {
   creatorName: string;
 };
 
+/** Ghi chú kiểu Messenger (BE: UserNote): cả công ty thấy trong 24 giờ, 1 ghi chú / người. */
+export type UserNote = {
+  id: string;
+  userId: string;
+  name: string;
+  avatarUrl: string;
+  text: string;
+  gifUrl: string | null;
+  createdAt: string;
+  expiresAt: string;
+  mine: boolean;
+  /** Chỉ có ở ghi chú của người khác: mình đã thả emoji nào, bao nhiêu lần (thả lặp lại được, không gỡ). */
+  myReactions?: NoteReactionCount[];
+  /** Chỉ có ở ghi chú của mình: ai đã thả gì, bao nhiêu lần. */
+  reactions?: UserNoteReaction[];
+};
+
+export type NoteReactionCount = { emoji: string; count: number };
+
+export type UserNoteReaction = {
+  userId: string;
+  name: string;
+  avatarUrl: string;
+  emoji: string;
+  count: number;
+};
+
 export type RoomNote = {
   id: string;
   roomId: string;
@@ -311,7 +338,8 @@ export type RichPayload =
       kind: CallKind;
       status: CallStatus;
       durationSec?: number;
-    };
+    }
+  | { type: "noteReply"; noteText: string; noteGifUrl?: string; reply: string };
 
 export type CallPeer = {
   socketId: string;

@@ -4,6 +4,7 @@ import {
   CheckSquareOutlined,
   ClockCircleOutlined,
   EnvironmentOutlined,
+  FieldTimeOutlined,
   FileTextOutlined,
   IdcardOutlined,
   PaperClipOutlined,
@@ -25,6 +26,9 @@ export function ComposerToolsMenu(props: {
   /** Khổ điện thoại: nút Ảnh và Tệp gộp vào menu này để ô nhập không bị bóp hẹp */
   onPickImages?: () => void;
   onPickFiles?: () => void;
+  /** Mở hộp chọn thời gian tự hủy; không truyền thì không có mục này (nhóm khoá gửi tin) */
+  onExpiry?: () => void;
+  expiryOn?: boolean;
 }) {
   const items: MenuProps['items'] = [];
   if (props.onPickImages) {
@@ -77,6 +81,13 @@ export function ComposerToolsMenu(props: {
       label: 'Gửi danh thiếp',
     },
   );
+  if (props.onExpiry) {
+    items.push({
+      key: 'expiry',
+      icon: <FieldTimeOutlined />,
+      label: props.expiryOn ? 'Tin nhắn tự hủy · đang bật' : 'Tin nhắn tự hủy',
+    });
+  }
 
   return (
     <Dropdown
@@ -93,6 +104,8 @@ export function ComposerToolsMenu(props: {
             props.onLocation();
           } else if (key === 'card') {
             props.onCard();
+          } else if (key === 'expiry') {
+            props.onExpiry?.();
           } else {
             props.onPick(key as ToolKind);
           }

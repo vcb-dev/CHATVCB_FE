@@ -54,7 +54,7 @@ export function messageMenuItems(
     ...(hasMessageText(message) ? [{ key: 'copy', label: 'Sao chép tin nhắn' }] : []),
     ...(canEdit(message, options.userId) ? [{ key: 'edit', label: 'Sửa tin nhắn' }] : []),
     ...(hasSingleImage(message) ? [{ key: 'copyImage', label: 'Sao chép ảnh' }] : []),
-    ...(options.canPin !== false
+    ...(options.canPin !== false && !message.viewOnce
       ? [
           {
             key: 'pin',

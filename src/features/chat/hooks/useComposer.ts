@@ -62,6 +62,10 @@ export function useComposer({
   const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
+  // Hẹn giờ tự hủy áp cho mọi tin gửi sau đó tới khi tắt (null = tắt); đổi phòng thì tắt
+  const [expiresInSec, setExpiresInSec] = useState<number | null>(null);
+  // Ảnh chờ gửi duy nhất sẽ đi dưới dạng xem 1 lần
+  const [viewOnce, setViewOnce] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
   const [galleryLoading, setGalleryLoading] = useState(false);
@@ -138,6 +142,8 @@ export function useComposer({
     setGalleryOpen(false);
     setReplyTo(null);
     setEditing(null);
+    setExpiresInSec(null);
+    setViewOnce(false);
     setDrafts(draftsRef.current);
   }, [roomId]);
 
@@ -229,13 +235,18 @@ export function useComposer({
     setGalleryOpen(false);
   }
 
+  // Mọi tin gửi từ ô soạn mang hẹn giờ tự hủy đang bật
+  function sendTimed(input: SendInput) {
+    send(expiresInSec ? { ...input, expiresInSec } : input);
+  }
+
   // Các hàm gửi dưới đây chỉ dựng tin rồi giao cho `send`: tin hiện ngay, lỗi thì nằm lại
   // trong khung tin với "Gửi lỗi · Thử lại | Xóa" (không trả chữ về ô nhập)
   async function sendSticker(emoji: string) {
     if (!roomId) {
       return;
     }
-    send({ content: emoji, replyTo });
+    sendTimed({ content: emoji, replyTo });
     setReplyTo(null);
   }
 
@@ -243,7 +254,7 @@ export function useComposer({
     if (!roomId) {
       return;
     }
-    send({ content: '', replyTo, gifUrl: url });
+    sendTimed({ content: '', replyTo, gifUrl: url });
     setReplyTo(null);
   }
 
@@ -291,21 +302,30 @@ export function useComposer({
     setPendingFiles([]);
     setReplyTo(null);
     setError('');
+    const asViewOnce = viewOnce && attachments.length === 1;
+    setViewOnce(false);
+    // Ảnh xem 1 lần không kèm chữ (BE từ chối) nên chữ đi thành tin riêng ngay sau ảnh
+    const textAfterViewOnce = asViewOnce && Boolean(content) && filesToSend.length === 0;
     // Ảnh (một tấm hoặc album) là một tin, mỗi tệp một tin; chữ + trả lời đi kèm tin cuối cùng
-    const last = filesToSend.length === 0;
+    const last = filesToSend.length === 0 && !textAfterViewOnce;
     if (attachments.length) {
-      send({ content: last ? content : '', replyTo: last ? reply : null, images: attachments });
+      sendTimed({
+        content: last ? content : '',
+        replyTo: last ? reply : null,
+        images: attachments,
+        ...(asViewOnce ? { viewOnce: true } : {}),
+      });
     }
     filesToSend.forEach((fileItem, index) => {
       const isLastOverall = index === filesToSend.length - 1;
-      send({
+      sendTimed({
         content: isLastOverall ? content : '',
         replyTo: isLastOverall ? reply : null,
         file: { blob: fileItem.file, name: fileItem.file.name },
       });
     });
-    if (attachments.length === 0 && filesToSend.length === 0) {
-      send({ content, replyTo: reply });
+    if ((attachments.length === 0 || textAfterViewOnce) && filesToSend.length === 0) {
+      sendTimed({ content, replyTo: reply });
     }
   }
 
@@ -313,7 +333,7 @@ export function useComposer({
     if (!roomId) {
       return;
     }
-    send({ content: '', replyTo, rich });
+    sendTimed({ content: '', replyTo, rich });
     setReplyTo(null);
   }
 
@@ -345,7 +365,7 @@ export function useComposer({
     } else if (blob.type.includes('ogg')) {
       ext = 'ogg';
     }
-    send({ content: '', replyTo, file: { blob, name: `voice.${ext}`, voice: true } });
+    sendTimed({ content: '', replyTo, file: { blob, name: `voice.${ext}`, voice: true } });
     setReplyTo(null);
   }
 
@@ -356,6 +376,10 @@ export function useComposer({
     pendingFiles,
     replyTo,
     setReplyTo,
+    expiresInSec,
+    setExpiresInSec,
+    viewOnce,
+    setViewOnce,
     editing,
     startEdit,
     cancelEdit,

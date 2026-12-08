@@ -52,7 +52,7 @@ import type {
 } from '@/types';
 import type { CallSocketEvent } from '../utils/callEvents';
 import { mentionsAllowed, mentionsUser } from '../utils/mentions';
-import { hasTemp } from '../utils/messageCache';
+import { hasTemp, movedInTime, sortMessages } from '../utils/messageCache';
 import {
   addIncoming,
   arrivedClientIds,
@@ -394,9 +394,8 @@ export function useChatSocket(options: Options) {
       }
       // Còn lần thả cảm xúc của mình chờ server: giữ cảm xúc đang hiện, lấy phần còn lại
       const keepReactions = hasPendingReaction(message.id);
-      updateMessages(queryClient, message.roomId, (cache) => ({
-        ...cache,
-        items: cache.items.map((item) => {
+      updateMessages(queryClient, message.roomId, (cache) => {
+        const items = cache.items.map((item) => {
           if (item.id === message.id) {
             return keepReactions ? { ...message, reactions: item.reactions } : message;
           }
@@ -409,12 +408,16 @@ export function useChatSocket(options: Options) {
                 content: message.content,
                 imageUrl: message.imageUrl,
                 recalled: message.recalled,
+                expired: message.expired,
+                viewOnce: message.viewOnce,
               },
             };
           }
           return item;
-        }),
-      }));
+        });
+        // Thẻ bình chọn vừa được đưa xuống cuối (đổi giờ): sắp lại theo thời gian
+        return { ...cache, items: movedInTime(cache.items, message) ? sortMessages(items) : items };
+      });
       if (message.roomId === roomIdRef.current) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.roomMedia(message.roomId) });
         setPins((current) => {

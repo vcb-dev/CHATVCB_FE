@@ -11,6 +11,7 @@ import { CopyableImage } from '@/components/CopyableImage';
 import { UserAvatar } from '@/components/UserAvatar';
 import type { ChatMessage, Room, RoomRead } from '@/types';
 import { isVoice } from '../utils/attachments';
+import { expiredCopy, recalledText } from '../utils/expiry';
 import { messageMenuItems } from '../utils/messageMenu';
 import { ownImageSrc } from '../utils/messageStore';
 import { imageUploadKey } from '../utils/uploadProgress';
@@ -20,6 +21,7 @@ import { FileCard } from './FileCard';
 import { ImageAlbum } from './ImageAlbum';
 import { googleDocIdFromUrl } from '@/features/docs/utils/googleLinks';
 import { DocLinkCard } from './DocLinkCard';
+import { ExpiryCountdown } from './ExpiryCountdown';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { MessageStatus, type MessageStatusKind } from './MessageStatus';
 import { PhotoCell } from './PhotoCell';
@@ -34,6 +36,7 @@ import { SeenAvatars } from './SeenAvatars';
 import { SeenBubble } from './SeenBubble';
 import { TaskCard } from './TaskCard';
 import { ReportCard } from '@/features/report/components/ReportCard';
+import { ViewOnceCard } from './ViewOnceCard';
 import { VoiceBubble } from './VoiceBubble';
 import { firstLink } from '../utils/format';
 import { inviteTokenOf } from '../utils/invite';
@@ -97,6 +100,7 @@ function MessageRowView(props: Props) {
     .filter(Boolean)
     .join(' ');
   const album = (message.images ?? []).length > 1 && !message.recalled;
+  const viewOnce = Boolean(message.viewOnce && !message.recalled);
   const hasImage = Boolean(message.imageUrl && !message.recalled) && !album;
   const hasFile = Boolean(message.fileUrl && !message.recalled);
   const hasVoice = hasFile && isVoice(message);
@@ -151,11 +155,12 @@ function MessageRowView(props: Props) {
             ) : (
               <span className="reply-quote-body">
                 {message.replyTo.recalled
-                  ? 'Tin nhắn đã được thu hồi'
+                  ? recalledText(message.replyTo)
                   : message.replyTo.content ||
                     (message.replyTo.fileName
                       ? `[Tệp] ${message.replyTo.fileName}`
-                      : '')}
+                      : '') ||
+                    (message.replyTo.viewOnce ? 'Ảnh xem 1 lần' : '')}
               </span>
             )}
           </button>
@@ -194,15 +199,17 @@ function MessageRowView(props: Props) {
                     hasCard ? 'has-card' : '',
                     sticker ? 'sticker' : '',
                     message.recalled ? 'recalled' : '',
+                    viewOnce ? 'view-once' : '',
                     message.pinned ? 'pinned' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                 >
                   {message.recalled ? (
-                    <p className="recalled-text">Tin nhắn đã được thu hồi</p>
+                    <p className="recalled-text">{recalledText(message)}</p>
                   ) : (
                     <>
+                      {viewOnce ? <ViewOnceCard message={message} userId={props.userId} /> : null}
                       {album ? (
                         <ImageAlbum
                           images={message.images ?? []}
@@ -261,6 +268,7 @@ function MessageRowView(props: Props) {
                           userId={props.userId}
                           canManage={Boolean(props.canManage)}
                           onUpdated={(m) => props.onMessageUpdated?.(m)}
+                          onViewProfile={props.onViewProfile}
                         />
                       ) : isReport ? (
                         <ReportCard message={message} userId={props.userId} />
@@ -278,6 +286,12 @@ function MessageRowView(props: Props) {
                         >
                           đã chỉnh sửa
                         </span>
+                      ) : null}
+                      {message.expiresAt ? (
+                        <ExpiryCountdown
+                          expiresAt={message.expiresAt}
+                          onExpired={() => props.onMessageUpdated?.(expiredCopy(message))}
+                        />
                       ) : null}
                     </>
                   )}

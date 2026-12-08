@@ -2,16 +2,26 @@ import { SendOutlined } from '@ant-design/icons';
 import { Button, Input, Modal, message } from 'antd';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/api/client';
+import { api, ApiError, fileSrc } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { UserAvatar } from '@/components/UserAvatar';
 import { errorText } from '@/lib/errors';
 import { isImeComposing } from '@/lib/keyboard';
-import { NOTE_REACTIONS } from '@/lib/userNoteConstants';
+import { NOTE_REACTIONS, NOTE_VOICE_LABEL } from '@/lib/userNoteConstants';
 import type { Room, UserNote } from '@/types';
 import { formatShort } from '../utils/datetime';
 import { addMyReaction, emojiTimes, groupReactionsByUser, reactionHint, reactionSummary } from '../utils/userNotes';
 import { NoteBubble } from './NoteBubble';
+import { VoiceBubble } from './VoiceBubble';
+
+/** Trình phát của ghi chú ghi âm, dưới bong bóng. */
+function NoteVoice({ note }: { note: UserNote }) {
+  return note.voiceUrl ? (
+    <div className="note-view-voice">
+      <VoiceBubble url={fileSrc(note.voiceUrl)} durationMs={note.voiceDurationMs ?? 0} />
+    </div>
+  ) : null;
+}
 
 const HOUR_MS = 3_600_000;
 
@@ -69,7 +79,8 @@ function OtherNote(props: { note: UserNote; onClose: () => void; onOpenRoom: (ro
       const room = await api.createDirectRoom(note.userId);
       await api.sendMessage(room.id, '', undefined, undefined, undefined, undefined, {
         type: 'noteReply',
-        noteText: note.text,
+        // BE cần noteText khi không có GIF: ghi chú chỉ có ghi âm thì trích dẫn là "🎤 Ghi âm"
+        noteText: note.text || (note.voiceUrl ? NOTE_VOICE_LABEL : ''),
         ...(note.gifUrl ? { noteGifUrl: note.gifUrl } : {}),
         reply: text,
       });
@@ -85,6 +96,7 @@ function OtherNote(props: { note: UserNote; onClose: () => void; onOpenRoom: (ro
   return (
     <div className="note-view">
       <NoteBubble note={note} large />
+      <NoteVoice note={note} />
       <UserAvatar size={80} src={note.avatarUrl} name={note.name} zoomable={false} className="avatar-initials" />
       <strong className="note-view-name">{note.name}</strong>
       <small className="note-view-meta">Đăng {formatShort(note.createdAt)}</small>
@@ -169,6 +181,7 @@ function MyNote(props: { note: UserNote; onClose: () => void; onCompose: () => v
   return (
     <div className="note-view">
       <NoteBubble note={note} large />
+      <NoteVoice note={note} />
       <small className="note-view-meta">Còn {hoursLeft} giờ</small>
       <div className="note-view-section">
         <div className="note-view-section-title">Cảm xúc ({total})</div>

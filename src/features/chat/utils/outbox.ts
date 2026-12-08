@@ -17,6 +17,10 @@ export type SendInput = {
   images?: PendingImage[];
   gifUrl?: string;
   file?: { blob: Blob; name: string; voice?: boolean };
+  /** Tự hủy sau bấy nhiêu giây kể từ lúc gửi (MESSAGE_EXPIRY_OPTIONS). */
+  expiresInSec?: number;
+  /** Gửi ảnh duy nhất của tin dưới dạng xem 1 lần. */
+  viewOnce?: boolean;
 };
 
 /** Id ảnh/tệp đã tải lên của một tin, để "Thử lại" không tải lại phần đã lên. */

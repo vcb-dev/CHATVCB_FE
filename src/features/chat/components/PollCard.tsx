@@ -5,7 +5,6 @@ import {
   Checkbox,
   Input,
   Modal,
-  Popover,
   Radio,
   Space,
   message as antMessage,
@@ -16,23 +15,28 @@ import { UserAvatar } from '@/components/UserAvatar';
 import type { ChatMessage } from '@/types';
 import { errorText } from '@/lib/errors';
 import { formatTimeDayMonth } from '../utils/datetime';
+import { PollVotersModal } from './PollVotersModal';
 
 export function PollCard({
   message,
   userId,
   canManage,
   onUpdated,
+  onViewProfile,
 }: {
   message: ChatMessage;
   userId: string;
   canManage: boolean;
   onUpdated: (m: ChatMessage) => void;
+  onViewProfile?: (userId: string) => void;
 }) {
   const poll = message.poll;
   const [newOptionText, setNewOptionText] = useState('');
   const [addingOption, setAddingOption] = useState(false);
   const [showAddInput, setShowAddInput] = useState(false);
   const [voting, setVoting] = useState(false);
+  // Popup "ai chọn gì": undefined = đóng, null = mở ở tab mặc định, id = mở sẵn tab phương án đó
+  const [votersTab, setVotersTab] = useState<string | null | undefined>(undefined);
 
   if (!poll) {
     return null;
@@ -133,22 +137,6 @@ export function PollCard({
         {poll.options.map((opt) => {
           const isMine = myIds.includes(opt.id);
           const percent = (opt.count / maxVoters) * 100;
-          const votersPopover = (
-            <div style={{ maxWidth: 220, maxHeight: 180, overflowY: 'auto' }}>
-              <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                Người đã bình chọn ({opt.count}):
-              </div>
-              {opt.voters.length === 0 ? (
-                <div>Chưa có ai</div>
-              ) : (
-                opt.voters.map((v) => (
-                  <div key={v.id} style={{ fontSize: 12, padding: '2px 0' }}>
-                    {v.name}
-                  </div>
-                ))
-              )}
-            </div>
-          );
 
           return (
             <div
@@ -182,10 +170,27 @@ export function PollCard({
                   <span className="poll-option-text">{opt.text}</span>
                 </div>
 
-                <div className="poll-option-right">
+                <div
+                  className="poll-option-right"
+                  role="button"
+                  tabIndex={0}
+                  title="Xem ai đã chọn"
+                  aria-label={`Xem ai đã chọn “${opt.text}”`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setVotersTab(opt.id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setVotersTab(opt.id);
+                    }
+                  }}
+                >
                   {opt.voters.length > 0 ? (
                     <Avatar.Group
-                      maxCount={3}
+                      max={{ count: 3 }}
                       size={20}
                       className="poll-voter-avatars"
                     >
@@ -201,18 +206,7 @@ export function PollCard({
                     </Avatar.Group>
                   ) : null}
 
-                  <Popover
-                    content={votersPopover}
-                    trigger="hover"
-                    placement="top"
-                  >
-                    <span
-                      className="poll-count"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {opt.count}
-                    </span>
-                  </Popover>
+                  <span className="poll-count">{opt.count}</span>
                 </div>
               </div>
             </div>
@@ -259,7 +253,9 @@ export function PollCard({
 
       <div className="poll-foot">
         <span className="poll-stats">
-          {poll.totalVoters} người đã bình chọn
+          <button type="button" className="poll-stats-link" onClick={() => setVotersTab(null)}>
+            {poll.totalVoters} người đã bình chọn
+          </button>
           {poll.closed ? (
             <> · <span style={{ color: '#fa8c16' }}>Đã kết thúc</span></>
           ) : poll.closesAt ? (
@@ -279,6 +275,19 @@ export function PollCard({
           </Button>
         ) : null}
       </div>
+      {votersTab !== undefined ? (
+        // Modal portal ra body nhưng sự kiện React vẫn nổi qua cây: chặn chuột phải để không mở menu của tin
+        <span onContextMenu={(e) => e.stopPropagation()}>
+          <PollVotersModal
+            poll={poll}
+            roomId={message.roomId}
+            userId={userId}
+            initialTab={votersTab}
+            onClose={() => setVotersTab(undefined)}
+            onViewProfile={onViewProfile}
+          />
+        </span>
+      ) : null}
     </div>
   );
 }

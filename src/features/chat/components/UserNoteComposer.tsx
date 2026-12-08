@@ -1,4 +1,4 @@
-import { CloseOutlined, GifOutlined, SmileOutlined } from '@ant-design/icons';
+import { AudioOutlined, CloseOutlined, GifOutlined, SmileOutlined } from '@ant-design/icons';
 import { Button, Input, Modal, message } from 'antd';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,11 +7,19 @@ import { queryKeys } from '@/api/queryKeys';
 import { UserAvatar } from '@/components/UserAvatar';
 import { errorText } from '@/lib/errors';
 import { isImeComposing } from '@/lib/keyboard';
-import { NOTE_TEXT_MAX } from '@/lib/userNoteConstants';
+import { NOTE_TEXT_MAX, NOTE_VOICE_MAX_MS } from '@/lib/userNoteConstants';
 import type { User } from '@/types';
+import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { StickerPanel } from './StickerButton';
+import { VoiceBubble } from './VoiceBubble';
+import { VoiceRecorderBar } from './VoiceRecorderBar';
 
-/** "Ghi chú mới" like Messenger: short text + emoji + GIF, visible company-wide for 24 hours. Posting replaces the current note. */
+type RecordedVoice = { blob: Blob; url: string; durationMs: number };
+
+/**
+ * "Ghi chú mới" like Messenger: short text + emoji + GIF, or a voice clip (≤ 30 s) with optional text,
+ * visible company-wide for 24 hours. Posting replaces the current note.
+ */
 export function UserNoteComposer(props: { open: boolean; user: User; onClose: () => void }) {
   const { open, user, onClose } = props;
   const queryClient = useQueryClient();
@@ -19,16 +27,35 @@ export function UserNoteComposer(props: { open: boolean; user: User; onClose: ()
   const [gifUrl, setGifUrl] = useState<string | null>(null);
   const [panel, setPanel] = useState<'emoji' | 'gif' | null>(null);
   const [saving, setSaving] = useState(false);
+  const [voice, setVoice] = useState<RecordedVoice | null>(null);
+  const recorder = useVoiceRecorder({
+    roomId: 'user-note',
+    maxMs: NOTE_VOICE_MAX_MS,
+    // Ghi âm thay cho GIF (ghi chú ghi âm chỉ kèm chữ)
+    onDone: (blob, durationMs) => {
+      setGifUrl(null);
+      setVoice({ blob, url: URL.createObjectURL(blob), durationMs });
+    },
+  });
+  const recording = recorder.state === 'recording';
 
   useEffect(() => {
     if (open) {
       setText('');
       setGifUrl(null);
       setPanel(null);
+      setVoice(null);
     }
   }, [open]);
 
-  const canShare = Boolean(text.trim() || gifUrl) && !saving;
+  // Bỏ ghi âm, ghi lại hoặc đóng khung: giải phóng blob của bản ghi cũ
+  useEffect(() => () => {
+    if (voice) {
+      URL.revokeObjectURL(voice.url);
+    }
+  }, [voice]);
+
+  const canShare = Boolean(text.trim() || gifUrl || voice) && !saving && !recording;
 
   async function share() {
     if (!canShare) {
@@ -36,7 +63,11 @@ export function UserNoteComposer(props: { open: boolean; user: User; onClose: ()
     }
     setSaving(true);
     try {
-      await api.saveMyNote({ text: text.trim(), ...(gifUrl ? { gifUrl } : {}) });
+      if (voice) {
+        await api.postVoiceNote(voice.blob, text.trim());
+      } else {
+        await api.saveMyNote({ text: text.trim(), ...(gifUrl ? { gifUrl } : {}) });
+      }
       await queryClient.invalidateQueries({ queryKey: queryKeys.userNotes });
       message.success('Đã chia sẻ ghi chú');
       onClose();
@@ -51,7 +82,10 @@ export function UserNoteComposer(props: { open: boolean; user: User; onClose: ()
     <Modal
       open={open}
       title="Ghi chú mới"
-      onCancel={onClose}
+      onCancel={() => {
+        recorder.cancel();
+        onClose();
+      }}
       destroyOnHidden
       width={420}
       footer={
@@ -87,7 +121,35 @@ export function UserNoteComposer(props: { open: boolean; user: User; onClose: ()
           />
         </div>
         <UserAvatar size={96} src={user.avatarUrl} name={user.name} zoomable={false} className="avatar-initials" />
+        {recording ? (
+          <VoiceRecorderBar
+            elapsedMs={recorder.elapsedMs}
+            maxMs={NOTE_VOICE_MAX_MS}
+            sendLabel="Xong"
+            onCancel={recorder.cancel}
+            onSend={recorder.stop}
+          />
+        ) : voice ? (
+          <div className="note-compose-voice">
+            <VoiceBubble url={voice.url} durationMs={voice.durationMs} />
+            <Button type="text" icon={<CloseOutlined />} aria-label="Bỏ ghi âm" onClick={() => setVoice(null)} />
+          </div>
+        ) : null}
         <div className="note-compose-tools">
+          {recorder.supported ? (
+            <Button
+              shape="circle"
+              size="large"
+              icon={<AudioOutlined />}
+              aria-label={voice ? 'Ghi âm lại' : 'Ghi âm'}
+              title={`Ghi âm tối đa ${NOTE_VOICE_MAX_MS / 1000} giây`}
+              disabled={recording}
+              onClick={() => {
+                setPanel(null);
+                void recorder.start();
+              }}
+            />
+          ) : null}
           <Button
             shape="circle"
             size="large"
@@ -112,6 +174,7 @@ export function UserNoteComposer(props: { open: boolean; user: User; onClose: ()
             onEmoji={(emoji) => setText((cur) => ((cur + emoji).length <= NOTE_TEXT_MAX ? cur + emoji : cur))}
             onGif={(url) => {
               setGifUrl(url);
+              setVoice(null);
               setPanel(null);
             }}
           />

@@ -30,6 +30,7 @@ export const queryKeys = {
   allContacts: ['contacts'] as const,
   contacts: (q: string, team: string) => ['contacts', q, team] as const,
   lastSeen: ['last-seen'] as const,
+  groupMates: ['group-mates'] as const,
   roomSearch: (roomId: string, params: RoomMessageSearch) => ['room-search', roomId, params] as const,
   linkPreview: (url: string) => ['link-preview', url] as const,
   gifs: (q: string) => ['gifs', q] as const,

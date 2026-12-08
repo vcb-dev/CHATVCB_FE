@@ -86,6 +86,10 @@ export type MessageReply = {
   fileName?: string | null;
   fileUrl?: string | null;
   recalled?: boolean;
+  /** Tin được trả lời đã tự hủy (đi cùng `recalled`). */
+  expired?: boolean;
+  /** Tin được trả lời là ảnh xem 1 lần (không có imageUrl). */
+  viewOnce?: boolean;
 };
 
 export type MessageReaction = {
@@ -214,6 +218,9 @@ export type UserNote = {
   avatarUrl: string;
   text: string;
   gifUrl: string | null;
+  /** Ghi chú ghi âm (≤ 30 giây), có thể kèm `text`. */
+  voiceUrl?: string | null;
+  voiceDurationMs?: number | null;
   createdAt: string;
   expiresAt: string;
   mine: boolean;
@@ -309,6 +316,14 @@ export type ChatMessage = {
   createdAt: string;
   /** Mã máy gửi tự sinh; BE trả lại trong sự kiện socket `message` để thay đúng tin tạm. */
   clientId?: string;
+  /** Tin tự hủy: mốc hủy (ISO). Tới giờ thì FE tự chuyển sang "Tin nhắn đã tự hủy". */
+  expiresAt?: string | null;
+  /** Đã hủy do hết giờ (khác thu hồi tay); luôn đi cùng `recalled`. */
+  expired?: boolean;
+  /** Ảnh xem 1 lần: payload không có URL ảnh, người nhận mở qua `api.openViewOnce`. */
+  viewOnce?: boolean;
+  /** Id những người đã mở ảnh xem 1 lần. */
+  viewOnceOpenedBy?: string[];
   /** Chỉ có ở tin tạm (chưa có id thật): đang gửi hoặc gửi lỗi. */
   sendState?: 'sending' | 'failed';
   /** Câu lỗi server của tin tạm gửi hỏng. */

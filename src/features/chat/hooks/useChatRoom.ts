@@ -21,7 +21,7 @@ import type {
   RoomRead,
   User,
 } from '@/types';
-import { isTemp, prependOlder, receiveMessage, trimMessages } from '../utils/messageCache';
+import { isTemp, prependOlder, receiveMessage, trimMessages, unreadAnchorId } from '../utils/messageCache';
 import { getMessages, loadLatest, MESSAGES_GC_MS, updateMessages } from '../utils/messageStore';
 import { isDirectRoom, previewOf, upsertRoom } from '../utils/rooms';
 import { firstUnreadId } from '../utils/unread';
@@ -115,19 +115,18 @@ export function useChatRoom({
     openSeqRef.current = { roomId, seq: openSeqRef.current.seq + 1 };
   }
   const openSeq = openSeqRef.current.seq;
-  const unreadRef = useRef<{ seq: number; id: string | null }>({ seq: 0, id: null });
+  const unreadRef = useRef<{ seq: number; id: string | null; at: number }>({ seq: 0, id: null, at: 0 });
   if (messagesLoaded && unreadRef.current.seq !== openSeq) {
     const opened = unreadOnOpenRef.current;
-    unreadRef.current = {
-      seq: openSeq,
-      id: firstUnreadId(
-        messages.filter((item) => !isTemp(item)),
-        opened?.roomId === roomId ? opened.count : 0,
-        user.id,
-      ),
-    };
+    const id = firstUnreadId(
+      messages.filter((item) => !isTemp(item)),
+      opened?.roomId === roomId ? opened.count : 0,
+      user.id,
+    );
+    const first = messages.find((item) => item.id === id);
+    unreadRef.current = { seq: openSeq, id, at: first ? Date.parse(first.createdAt) : 0 };
   }
-  const unreadFromId = unreadRef.current.seq === openSeq ? unreadRef.current.id : null;
+  const unreadFromId = unreadRef.current.seq === openSeq ? unreadAnchorId(messages, unreadRef.current) : null;
   const unreadScrolledRef = useRef('');
   const readsQuery = useQuery({
     queryKey: queryKeys.reads(roomId),

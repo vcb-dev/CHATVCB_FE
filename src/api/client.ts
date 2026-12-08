@@ -329,6 +329,7 @@ export const api = {
     rich?: RichPayload,
     clientId?: string,
     signal?: AbortSignal,
+    options?: { expiresInSec?: number; viewOnce?: boolean },
   ) {
     return request<ChatMessage>(`/rooms/${roomId}/messages`, {
       method: "POST",
@@ -341,7 +342,15 @@ export const api = {
         imageIds,
         rich,
         clientId,
+        expiresInSec: options?.expiresInSec,
+        viewOnce: options?.viewOnce,
       }),
+    });
+  },
+  /** Mở ảnh xem 1 lần: BE trả URL đúng một lần cho mỗi người nhận (lần sau lỗi 410). */
+  openViewOnce(roomId: string, messageId: string) {
+    return request<{ url: string }>(`/rooms/${roomId}/messages/${messageId}/view-once`, {
+      method: "POST",
     });
   },
   reactMessage(roomId: string, messageId: string, emoji: string) {
@@ -412,6 +421,10 @@ export const api = {
   },
   blockedUsers() {
     return request<BlockedUser[]>('/users/blocked');
+  },
+  /** Id những người chung ít nhất một nhóm với mình. */
+  groupMates() {
+    return request<string[]>('/users/group-mates');
   },
   lastSeen() {
     return request<LastSeenMap>('/users/last-seen');
@@ -1391,6 +1404,13 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(input),
     });
+  },
+  /** Voice note (+ optional short text); replaces the current note like saveMyNote. */
+  postVoiceNote(blob: Blob, text: string) {
+    const form = new FormData();
+    form.append("file", blob, blob.type.includes("mp4") ? "note.m4a" : blob.type.includes("ogg") ? "note.ogg" : "note.webm");
+    form.append("text", text);
+    return uploadForm<UserNote>("/user-notes/me/voice", form);
   },
   deleteMyNote() {
     return request<void>("/user-notes/me", { method: "DELETE" });

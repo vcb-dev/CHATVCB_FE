@@ -66,7 +66,7 @@ import { useOpenTask } from './hooks/useOpenTask';
 import { useReactMessage } from './hooks/useReactMessage';
 import { useRoomList } from './hooks/useRoomList';
 import { useSendMessage } from './hooks/useSendMessage';
-import { isTemp } from './utils/messageCache';
+import { isNewest, isTemp, movedInTime, sortMessages } from './utils/messageCache';
 import { useRoomPrefs } from './hooks/useRoomPrefs';
 import { LastSeenContext, useLastSeen } from './hooks/useLastSeen';
 import { useRoomTools } from './hooks/useRoomTools';
@@ -654,9 +654,17 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
             onAction={handleMessageAction}
             onReact={handleReact}
             onJump={chat.jumpToMessage}
-            onMessageUpdated={(next) =>
-              chat.setMessages((cur) => cur.map((m) => (m.id === next.id ? next : m)))
-            }
+            onMessageUpdated={(next) => {
+              chat.setMessages((cur) => {
+                const items = cur.map((m) => (m.id === next.id ? next : m));
+                return movedInTime(cur, next) ? sortMessages(items) : items;
+              });
+              // Vừa bình chọn: BE đưa thẻ xuống làm tin mới nhất (socket có thể tới trước response),
+              // kéo khung xuống cuối để thấy thẻ và dòng "… đã bình chọn"
+              if (next.poll && isNewest(chat.messages, next)) {
+                chat.scrollToLatest();
+              }
+            }}
             onOpenNote={tools.openNoteById}
           />
           <TypingIndicator typing={typing} roomId={roomId} members={chat.members} />
@@ -708,6 +716,10 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
             blockedByMe={Boolean(room?.blockedByMe)}
             blockedMe={Boolean(room?.blockedMe)}
             onUnblock={() => room?.peerUserId && void setBlocked(room.peerUserId, false)}
+            expiresInSec={composer.expiresInSec}
+            onExpiresChange={composer.setExpiresInSec}
+            viewOnce={composer.viewOnce}
+            onViewOnceChange={composer.setViewOnce}
           />
           <DropOverlay visible={drop.dragging} />
         </main>

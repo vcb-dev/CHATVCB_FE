@@ -74,6 +74,7 @@ async function deliver({ clientId, roomId, input }: SendVars): Promise<ChatMessa
     input.rich,
     clientId,
     AbortSignal.timeout(SEND_TIMEOUT_MS),
+    { expiresInSec: input.expiresInSec, viewOnce: input.viewOnce },
   );
 }
 
@@ -185,6 +186,10 @@ export function useSendMessage({
             ? images.map((image, index) => ({ id: `${clientId}-${index}`, url: image.preview }))
             : undefined,
         file,
+        // Tin tạm đếm ngược theo giờ máy; tin thật thay vào mang mốc của BE
+        expiresAt: input.expiresInSec
+          ? new Date(Date.now() + input.expiresInSec * 1000).toISOString()
+          : undefined,
       });
       tempBlobs.set(clientId, blobs);
       putEntry({ clientId, roomId, input, temp, uploads: { uploaded: [] }, failed: false });

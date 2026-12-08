@@ -1,6 +1,6 @@
-import { AudioOutlined, CloseOutlined, SendOutlined } from '@ant-design/icons';
+import { AudioOutlined, CloseOutlined, FieldTimeOutlined, SendOutlined } from '@ant-design/icons';
 import { Button, Mentions, Tooltip, Typography, type MentionsRef } from 'antd';
-import { useMemo, useRef, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
 import type {
   ChatMessage,
@@ -16,6 +16,7 @@ import { isImeComposing } from '@/lib/keyboard';
 import { canAssignTask } from '@/lib/tasks';
 import { ACCEPT_FILES } from '../utils/attachments';
 import { applyEmoticon, withTrailingEmoticon } from '../utils/emoticons';
+import { expiryLabel, recalledText } from '../utils/expiry';
 import {
   buildMentionOptions,
   mentionKind,
@@ -34,6 +35,7 @@ import { AttachButton } from './AttachButton';
 import { ComposerActions } from './ComposerActions';
 import { ComposerToolsMenu } from './ComposerToolsMenu';
 import { MentionOption } from './MentionOption';
+import { MessageExpiryModal } from './MessageExpiryModal';
 import { PendingFiles } from './PendingFiles';
 import { PendingPreviews } from './PendingPreviews';
 import { PhotoThumb } from './PhotoThumb';
@@ -77,8 +79,15 @@ export function Composer(props: {
   /** Người bên kia đã chặn mình: không gửi được tin. */
   blockedMe?: boolean;
   onUnblock?: () => void;
+  /** Hẹn giờ tự hủy đang bật cho các tin gửi sau (giây), null = tắt. */
+  expiresInSec: number | null;
+  onExpiresChange: (seconds: number | null) => void;
+  /** Ảnh chờ gửi duy nhất sẽ đi dạng xem 1 lần. */
+  viewOnce: boolean;
+  onViewOnceChange: (next: boolean) => void;
 }) {
   const { room, form, replyTo, members, pendingImages, pendingFiles } = props;
+  const [expiryOpen, setExpiryOpen] = useState(false);
   const narrow = useMediaQuery('(max-width: 800px)');
   const draft = useWatch({ control: form.control, name: 'text' }) ?? '';
   useTypingSignal({ roomId: room?.id ?? '', draft, emitTyping: props.emitTyping });
@@ -126,6 +135,8 @@ export function Composer(props: {
       onCard={props.onCard}
       onPickImages={packedPickers ? () => imageInputRef.current?.click() : undefined}
       onPickFiles={packedPickers ? () => fileInputRef.current?.click() : undefined}
+      onExpiry={props.locked ? undefined : () => setExpiryOpen(true)}
+      expiryOn={Boolean(props.expiresInSec)}
     />
   );
   const canSend = props.editing
@@ -241,10 +252,11 @@ export function Composer(props: {
             <strong>Trả lời {replyTo.authorName}</strong>
             <span>
               {replyTo.recalled
-                ? 'Tin nhắn đã được thu hồi'
+                ? recalledText(replyTo)
                 : replyTo.content ||
                   (replyTo.fileName ? `[Tệp] ${replyTo.fileName}` : '') ||
-                  (replyTo.imageUrl ? '[Ảnh]' : '')}
+                  (replyTo.imageUrl ? '[Ảnh]' : '') ||
+                  (replyTo.viewOnce ? '[Ảnh xem 1 lần]' : '')}
             </span>
           </div>
           <Button
@@ -262,10 +274,41 @@ export function Composer(props: {
       ) : null}
       {props.editing ? null : (
         <>
-          <PendingPreviews items={pendingImages} onRemove={props.onRemoveImage} />
+          <PendingPreviews
+            items={pendingImages}
+            onRemove={props.onRemoveImage}
+            viewOnce={props.viewOnce}
+            onToggleViewOnce={() => props.onViewOnceChange(!props.viewOnce)}
+          />
           <PendingFiles items={pendingFiles} onRemove={props.onRemoveDoc} />
         </>
       )}
+      {props.expiresInSec && !props.editing && !props.locked ? (
+        <div className="reply-bar expiry-bar">
+          <button type="button" className="expiry-bar-text" onClick={() => setExpiryOpen(true)}>
+            <strong>
+              <FieldTimeOutlined /> Tin nhắn tự hủy
+            </strong>
+            <span>Tin gửi đi sẽ tự hủy sau {expiryLabel(props.expiresInSec)}</span>
+          </button>
+          <Button
+            type="text"
+            size="small"
+            icon={<CloseOutlined />}
+            aria-label="Tắt tin nhắn tự hủy"
+            onClick={() => props.onExpiresChange(null)}
+          />
+        </div>
+      ) : null}
+      <MessageExpiryModal
+        open={expiryOpen}
+        value={props.expiresInSec}
+        onPick={(seconds) => {
+          props.onExpiresChange(seconds);
+          setExpiryOpen(false);
+        }}
+        onCancel={() => setExpiryOpen(false)}
+      />
       <div className="composer-pill">
         {props.locked ? (
           <>

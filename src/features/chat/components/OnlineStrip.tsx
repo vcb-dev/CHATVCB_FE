@@ -1,10 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { message } from 'antd';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { api } from '@/api/client';
+import { queryKeys } from '@/api/queryKeys';
+import { STRIP_GROUP_MATES_STALE_MS } from '@/lib/userNoteConstants';
 import { UserAvatar } from '@/components/UserAvatar';
 import type { LastSeenMap, PresenceUser, Room, User, UserNote } from '@/types';
 import { lastSeenShort } from '../utils/presence';
 import { isDirectRoom } from '../utils/rooms';
+import { useHorizontalWheel } from '../hooks/useHorizontalWheel';
 import { reactionSummary, stripEntries, type NoteViewTarget } from '../utils/userNotes';
 import { NoteBubble } from './NoteBubble';
 
@@ -30,6 +34,8 @@ export function OnlineStrip(props: {
 }) {
   const { user, onlineUsers, rooms, notes, onOpenRoom, onOpenNote } = props;
   const [openingId, setOpeningId] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  useHorizontalWheel(listRef);
 
   // presence.online không có ảnh đại diện: lấy ảnh từ phòng 1-1 nếu đã có, không thì từ ghi chú.
   const avatarOf = useMemo(() => {
@@ -42,19 +48,41 @@ export function OnlineStrip(props: {
     return map;
   }, [rooms]);
 
+  const groupMatesQuery = useQuery({
+    queryKey: queryKeys.groupMates,
+    queryFn: () => api.groupMates(),
+    staleTime: STRIP_GROUP_MATES_STALE_MS,
+  });
+  const groupMates = useMemo(() => new Set(groupMatesQuery.data ?? []), [groupMatesQuery.data]);
+
+  // Giờ tin cuối của phòng 1-1 với từng người (phòng 1-1 chỉ có trong danh sách khi đã có tin)
+  const lastChatAt = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of rooms) {
+      if (isDirectRoom(r) && r.peerUserId && r.lastMessageId) {
+        map.set(r.peerUserId, Date.parse(r.updatedAt) || 0);
+      }
+    }
+    return map;
+  }, [rooms]);
+
   const items = useMemo(
-    () => stripEntries({ meId: user.id, online: onlineUsers, notesByUser: notes.byUser, max: MAX_ONLINE }),
-    [user.id, onlineUsers, notes.byUser],
+    () =>
+      stripEntries({
+        meId: user.id,
+        online: onlineUsers,
+        notesByUser: notes.byUser,
+        lastChatAt,
+        groupMates,
+        max: MAX_ONLINE,
+      }),
+    [user.id, onlineUsers, notes.byUser, lastChatAt, groupMates],
   );
   const mine = notes.mine;
   const mineSummary = reactionSummary(mine?.reactions ?? []);
 
-  async function handleUserClick(targetId: string) {
-    const note = notes.byUser.get(targetId);
-    if (note) {
-      onOpenNote({ kind: 'view', note });
-      return;
-    }
+  // Bấm avatar/tên luôn mở chat 1-1; muốn xem ghi chú thì bấm vào bong bóng (kiểu Messenger)
+  async function openChat(targetId: string) {
     if (openingId) {
       return;
     }
@@ -74,7 +102,7 @@ export function OnlineStrip(props: {
   return (
     <div className="online-strip">
       <div className="online-strip-title">Đang hoạt động</div>
-      <div className="online-strip-list">
+      <div className="online-strip-list" ref={listRef}>
         <button
           type="button"
           className="online-strip-item mine"
@@ -105,31 +133,40 @@ export function OnlineStrip(props: {
           const note = notes.byUser.get(item.id);
           const offlineLabel = item.online ? '' : lastSeenShort(false, props.lastSeen[item.id], props.now);
           return (
-            <button
-              key={item.id}
-              type="button"
-              className="online-strip-item"
-              title={item.name}
-              aria-label={note ? `Xem ghi chú của ${item.name}` : `Nhắn tin với ${item.name}`}
-              disabled={openingId === item.id}
-              onClick={() => void handleUserClick(item.id)}
-            >
+            <div key={item.id} className="online-strip-item" title={item.name}>
               <span className="online-strip-note-slot">
-                <NoteBubble note={note ?? null} />
+                {note ? (
+                  <button
+                    type="button"
+                    className="online-strip-note-btn"
+                    aria-label={`Xem ghi chú của ${item.name}`}
+                    onClick={() => onOpenNote({ kind: 'view', note })}
+                  >
+                    <NoteBubble note={note} />
+                  </button>
+                ) : null}
               </span>
-              <div className="online-strip-avatar-wrap">
-                <UserAvatar
-                  size={48}
-                  className="avatar-initials"
-                  src={avatarOf.get(item.id) || note?.avatarUrl}
-                  name={item.name}
-                  zoomable={false}
-                  online={item.online}
-                />
-                {offlineLabel ? <span className="room-last-seen">{offlineLabel}</span> : null}
-              </div>
-              <span className="online-strip-name">{shortName(item.name)}</span>
-            </button>
+              <button
+                type="button"
+                className="online-strip-person"
+                aria-label={`Nhắn tin với ${item.name}`}
+                disabled={openingId === item.id}
+                onClick={() => void openChat(item.id)}
+              >
+                <div className="online-strip-avatar-wrap">
+                  <UserAvatar
+                    size={48}
+                    className="avatar-initials"
+                    src={avatarOf.get(item.id) || note?.avatarUrl}
+                    name={item.name}
+                    zoomable={false}
+                    online={item.online}
+                  />
+                  {offlineLabel ? <span className="room-last-seen">{offlineLabel}</span> : null}
+                </div>
+                <span className="online-strip-name">{shortName(item.name)}</span>
+              </button>
+            </div>
           );
         })}
       </div>

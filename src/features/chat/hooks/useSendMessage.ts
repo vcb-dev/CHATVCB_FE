@@ -152,12 +152,15 @@ export function useSendMessage({
   const { mutate } = mutation;
 
   const send = useCallback(
-    (input: SendInput) => {
-      if (!roomId) {
+    // toRoomId: send into a room other than the open one (note reply into the 1-1 chat); no topic there
+    (input: SendInput, toRoomId?: string) => {
+      const targetRoomId = toRoomId ?? roomId;
+      const targetTopicKey = toRoomId ? undefined : topicKey;
+      if (!targetRoomId) {
         return;
       }
       const clientId = newClientId();
-      const topicId = topicKey === TOPIC_GENERAL_KEY ? undefined : topicKey;
+      const topicId = targetTopicKey === TOPIC_GENERAL_KEY ? undefined : targetTopicKey;
       const payload = { ...input, topicId };
       const blobs: string[] = [];
       const images = input.images ?? [];
@@ -180,7 +183,7 @@ export function useSendMessage({
       }
       const temp = buildTempMessage({
         clientId,
-        roomId,
+        roomId: targetRoomId,
         topicId,
         user,
         content: input.content,
@@ -196,10 +199,11 @@ export function useSendMessage({
         expiresAt: input.expiresInSec
           ? new Date(Date.now() + input.expiresInSec * 1000).toISOString()
           : undefined,
+        mentionNames: input.mentionNames,
       });
       tempBlobs.set(clientId, blobs);
-      putEntry({ clientId, roomId, input: payload, temp, uploads: { uploaded: [] }, failed: false });
-      mutate({ clientId, roomId, topicKey, input: payload, temp });
+      putEntry({ clientId, roomId: targetRoomId, input: payload, temp, uploads: { uploaded: [] }, failed: false });
+      mutate({ clientId, roomId: targetRoomId, topicKey: targetTopicKey, input: payload, temp });
     },
     [mutate, roomId, topicKey, user],
   );

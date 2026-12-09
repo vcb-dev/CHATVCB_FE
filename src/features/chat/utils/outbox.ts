@@ -22,6 +22,8 @@ export type SendInput = {
   expiresInSec?: number;
   /** Gửi ảnh duy nhất của tin dưới dạng xem 1 lần. */
   viewOnce?: boolean;
+  /** Tên người được tag (handle → biệt danh / họ tên) để tin tạm hiện `@Tên` ngay; không gửi lên BE. */
+  mentionNames?: Record<string, string>;
 };
 
 /** Id ảnh/tệp đã tải lên của một tin, để "Thử lại" không tải lại phần đã lên. */

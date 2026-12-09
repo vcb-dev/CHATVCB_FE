@@ -57,6 +57,7 @@ export const queryKeys = {
   reminders: (roomId: string) => ['reminders', roomId] as const,
   notes: (roomId: string) => ['notes', roomId] as const,
   userNotes: ['user-notes'] as const,
+  closeFriends: ['close-friends'] as const,
   reportTemplates: (roomId: string) => ['reportTemplates', roomId] as const,
   reportStats: (id: string, date: string) => ['reportStats', id, date] as const,
   tasks: ['tasks'] as const,

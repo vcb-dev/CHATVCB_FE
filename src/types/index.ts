@@ -242,6 +242,8 @@ export type UserNote = {
   /** Ghi chú ghi âm (≤ 30 giây), có thể kèm `text`. */
   voiceUrl?: string | null;
   voiceDurationMs?: number | null;
+  /** Chỉ những người chủ ghi chú đã thêm vào Bạn thân mới thấy. */
+  closeFriendsOnly?: boolean;
   createdAt: string;
   expiresAt: string;
   mine: boolean;
@@ -346,6 +348,8 @@ export type ChatMessage = {
   viewOnce?: boolean;
   /** Id những người đã mở ảnh xem 1 lần. */
   viewOnceOpenedBy?: string[];
+  /** handle (chữ thường) → tên hiện của người được tag trong `content`/`replyTo.content`: biệt danh trong nhóm, không có thì họ tên */
+  mentionNames?: Record<string, string>;
   /** Chỉ có ở tin tạm (chưa có id thật): đang gửi hoặc gửi lỗi. */
   sendState?: 'sending' | 'failed';
   /** Câu lỗi server của tin tạm gửi hỏng. */
@@ -674,6 +678,13 @@ export type CommonRoom = {
 
 /** GET /users/blocked */
 export type BlockedUser = {
+  id: string;
+  name: string;
+  avatarUrl: string;
+};
+
+/** Bạn thân (BE: CloseFriend): danh sách riêng một chiều của mình, người được thêm không được báo. */
+export type CloseFriend = {
   id: string;
   name: string;
   avatarUrl: string;

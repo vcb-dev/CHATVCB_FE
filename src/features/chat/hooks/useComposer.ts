@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -13,7 +14,7 @@ import { useForm } from 'react-hook-form';
 import { uploadChatImage } from '@/api/chatImageUpload';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
-import type { ChatMessage, GalleryImage, PendingFile, PendingImage, RichPayload } from '@/types';
+import type { ChatMessage, GalleryImage, PendingFile, PendingImage, RichPayload, RoomMember } from '@/types';
 import { addPendingDocs } from '../utils/attachments';
 import { loadDrafts, saveDrafts, withDraft, type Drafts } from '../utils/drafts';
 import { currentPosition, formatCoords } from '../utils/location';
@@ -25,6 +26,7 @@ import {
   revokePending,
 } from '../utils/media';
 import { isTemp } from '../utils/messageCache';
+import { composerMentions, handlesToNames, mentionNamesOf, namesToHandles } from '../utils/mentions';
 import type { SendInput } from './useSendMessage';
 
 /** Ô soạn tin (react-hook-form): chữ đang gõ nằm trong form, `ChatPage` không vẽ lại mỗi phím. */
@@ -37,6 +39,7 @@ export function useComposer({
   roomId,
   threadKey = roomId,
   messages,
+  members,
   send,
   setMessages,
   setError,
@@ -44,6 +47,8 @@ export function useComposer({
   roomId: string;
   threadKey?: string;
   messages: ChatMessage[];
+  /** Thành viên phòng: ô soạn hiện tag là `@Tên`, lúc gửi đổi về `@handle`. */
+  members: RoomMember[];
   /** Gửi một tin hiện ngay (useSendMessage). */
   send: (input: SendInput) => void;
   setMessages: Dispatch<SetStateAction<ChatMessage[]>>;
@@ -68,6 +73,8 @@ export function useComposer({
   const [expiresInSec, setExpiresInSec] = useState<number | null>(null);
   // Ảnh chờ gửi duy nhất sẽ đi dưới dạng xem 1 lần
   const [viewOnce, setViewOnce] = useState(false);
+  // Tên chèn vào ô soạn khi tag (biệt danh trong nhóm, không có thì họ tên) ↔ handle lưu trong tin
+  const mentionList = useMemo(() => composerMentions(members), [members]);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
   const [galleryLoading, setGalleryLoading] = useState(false);
@@ -159,7 +166,7 @@ export function useComposer({
     editingRef.current = message;
     setReplyTo(null);
     setEditing(message);
-    setDraft(message.content);
+    setDraft(handlesToNames(message.content, mentionList));
   }
 
   function cancelEdit() {
@@ -239,7 +246,9 @@ export function useComposer({
 
   // Mọi tin gửi từ ô soạn mang hẹn giờ tự hủy đang bật
   function sendTimed(input: SendInput) {
-    send(expiresInSec ? { ...input, expiresInSec } : input);
+    const mentionNames = mentionNamesOf(input.content, members);
+    const tagged = Object.keys(mentionNames).length ? { ...input, mentionNames } : input;
+    send(expiresInSec ? { ...tagged, expiresInSec } : tagged);
   }
 
   // Các hàm gửi dưới đây chỉ dựng tin rồi giao cho `send`: tin hiện ngay, lỗi thì nằm lại
@@ -265,25 +274,25 @@ export function useComposer({
       return;
     }
     if (editing) {
-      const content = raw.trim();
-      if (!content) {
+      const typed = raw.trim();
+      if (!typed) {
         return;
       }
       const target = editing;
       setEditing(null);
       restoreDraft();
       try {
-        const next = await api.editMessage(roomId, target.id, content);
+        const next = await api.editMessage(roomId, target.id, namesToHandles(typed, mentionList));
         setMessages((current) => current.map((item) => (item.id === next.id ? next : item)));
       } catch (err) {
         editingRef.current = target;
         setEditing(target);
-        setDraft(content);
+        setDraft(typed);
         antMessage.error(err instanceof Error ? err.message : 'Không sửa được tin nhắn.');
       }
       return;
     }
-    const content = raw.trim();
+    const content = namesToHandles(raw.trim(), mentionList);
     const attachments = pendingImages;
     const filesToSend = pendingFiles;
     if (!content && attachments.length === 0 && filesToSend.length === 0) {

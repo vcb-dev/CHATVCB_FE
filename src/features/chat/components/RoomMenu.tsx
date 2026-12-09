@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { CheckOutlined } from '@ant-design/icons';
 import { Dropdown, type MenuProps } from 'antd';
 import type { ConversationLabel, Room } from '@/types';
+import { useCloseFriendActions, useIsCloseFriend } from '../hooks/useCloseFriends';
 import type { useRoomPrefs } from '../hooks/useRoomPrefs';
 import { isRoomMuted, MUTE_OPTIONS } from '../utils/rooms';
 
@@ -21,6 +22,9 @@ export function RoomMenu({
   onManageLabels?: () => void;
 }) {
   const muted = isRoomMuted(room);
+  const peerId = room.kind === 'direct' && !room.isCloud ? room.peerUserId : undefined;
+  const isCloseFriend = useIsCloseFriend(peerId);
+  const closeFriendActions = useCloseFriendActions();
   const hasUnread = (room.unreadCount ?? 0) > 0 || (room.markedUnread ?? false);
 
   const labelMenuItems: MenuProps['items'] = [
@@ -98,8 +102,17 @@ export function RoomMenu({
             onClick: () => actions.hide(room),
           },
         ]),
-    ...(room.kind === 'direct' && !room.isCloud && room.peerUserId
+    ...(peerId
       ? [
+          {
+            key: 'close-friend',
+            label: isCloseFriend ? 'Bỏ khỏi bạn thân' : 'Thêm vào bạn thân',
+            onClick: () =>
+              void closeFriendActions.toggle(
+                { id: peerId, name: room.title || room.name, avatarUrl: room.avatarUrl ?? '' },
+                isCloseFriend,
+              ),
+          },
           {
             key: 'block',
             label: room.blockedByMe ? 'Bỏ chặn' : 'Chặn',

@@ -1,6 +1,7 @@
 import type { ChatMessage, Room, RoomHit } from '@/types';
 import { isVoice } from './attachments';
 import { recalledText } from './expiry';
+import { withMentionNames } from './mentions';
 import { richLabel } from './rich';
 
 export function roomFromHit(hit: RoomHit): Room {
@@ -190,7 +191,8 @@ export function previewOf(
         ? `[Tệp] ${message.fileName}`
         : 'Tệp đính kèm';
   } else {
-    const text = message.content.trim();
+    // Tag `@handle` hiện thành `@Tên` (biệt danh trong nhóm, không có thì họ tên), khớp dòng xem trước của BE
+    const text = withMentionNames(message.content.trim(), message.mentionNames);
     body = text.length <= 120 ? text : `${text.slice(0, 120)}…`;
   }
 

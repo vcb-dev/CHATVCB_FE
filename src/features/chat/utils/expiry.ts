@@ -1,9 +1,18 @@
-import { MESSAGE_EXPIRY_OPTIONS } from '@/lib/messageExpiryConstants';
+import { MESSAGE_EXPIRY_UNITS } from '@/lib/messageExpiryConstants';
 import type { ChatMessage } from '@/types';
 
-/** Nhãn của một mức hẹn giờ ("5 phút"); mức lạ thì hiện số giây. */
+/** Nhãn của một mức hẹn giờ bất kỳ: 45 → "45 giây", 90 → "1 phút 30 giây", 93600 → "1 ngày 2 giờ". */
 export function expiryLabel(seconds: number): string {
-  return MESSAGE_EXPIRY_OPTIONS.find((option) => option.seconds === seconds)?.label ?? `${seconds} giây`;
+  let rest = Math.max(0, Math.round(seconds));
+  const parts: string[] = [];
+  for (const unit of MESSAGE_EXPIRY_UNITS) {
+    const count = Math.floor(rest / unit.seconds);
+    if (count > 0) {
+      parts.push(`${count} ${unit.label}`);
+      rest -= count * unit.seconds;
+    }
+  }
+  return parts.join(' ') || '0 giây';
 }
 
 /** Thời gian còn lại trước khi tin tự hủy: "0:42", "12:05", "3 giờ", "6 ngày". */

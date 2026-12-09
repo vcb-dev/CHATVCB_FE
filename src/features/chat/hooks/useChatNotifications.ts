@@ -42,7 +42,7 @@ export function useChatNotifications(options: {
   useEffect(() => {
     const target = takeRoomParam();
     if (target) setPending(target);
-    // Không tự xin quyền ở đây: iOS chỉ cho xin khi người dùng chạm (công tắc trong menu / NotifyPrompt).
+    // Xin quyền nằm ở NotifyPrompt (hỏi ở lần chạm đầu tiên trên trang).
     // Đã có quyền thì đăng ký (hoặc gia hạn) Web Push cho máy này.
     void syncPushSubscription();
     const onVisible = () => {

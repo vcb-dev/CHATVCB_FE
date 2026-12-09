@@ -13,6 +13,7 @@ import type { ChatMessage, Room, RoomRead } from '@/types';
 import { isVoice } from '../utils/attachments';
 import { expiredCopy, recalledText } from '../utils/expiry';
 import { messageMenuItems } from '../utils/messageMenu';
+import { withMentionNames } from '../utils/mentions';
 import { ownImageSrc } from '../utils/messageStore';
 import { imageUploadKey } from '../utils/uploadProgress';
 import type { Delivery } from '../utils/seen';
@@ -156,7 +157,7 @@ function MessageRowView(props: Props) {
               <span className="reply-quote-body">
                 {message.replyTo.recalled
                   ? recalledText(message.replyTo)
-                  : message.replyTo.content ||
+                  : withMentionNames(message.replyTo.content, message.mentionNames) ||
                     (message.replyTo.fileName
                       ? `[Tệp] ${message.replyTo.fileName}`
                       : '') ||
@@ -277,6 +278,7 @@ function MessageRowView(props: Props) {
                           text={message.content}
                           myHandle={props.myHandle}
                           mentionsEnabled={props.mentionsEnabled}
+                          mentionNames={message.mentionNames}
                         />
                       ) : null}
                       {message.editedAt ? (

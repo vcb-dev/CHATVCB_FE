@@ -8,8 +8,9 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { errorText } from '@/lib/errors';
 import { isImeComposing } from '@/lib/keyboard';
 import { NOTE_REACTIONS, NOTE_VOICE_LABEL } from '@/lib/userNoteConstants';
-import type { Room, UserNote } from '@/types';
+import type { RichPayload, Room, UserNote } from '@/types';
 import { formatShort } from '../utils/datetime';
+import { isDirectRoom } from '../utils/rooms';
 import { addMyReaction, emojiTimes, groupReactionsByUser, reactionHint, reactionSummary } from '../utils/userNotes';
 import { NoteBubble } from './NoteBubble';
 import { VoiceBubble } from './VoiceBubble';
@@ -30,7 +31,9 @@ export function UserNoteViewer(props: {
   note: UserNote | null;
   onClose: () => void;
   onCompose: () => void;
-  onOpenRoom: (room: Room) => void;
+  rooms: Room[];
+  /** Opens the 1-1 room and sends the reply through the normal (optimistic) send path. */
+  onReply: (room: Room, rich: RichPayload) => Promise<void>;
 }) {
   const { note, onClose } = props;
   return (
@@ -39,14 +42,19 @@ export function UserNoteViewer(props: {
         note.mine ? (
           <MyNote note={note} onClose={onClose} onCompose={props.onCompose} />
         ) : (
-          <OtherNote note={note} onClose={onClose} onOpenRoom={props.onOpenRoom} />
+          <OtherNote note={note} onClose={onClose} rooms={props.rooms} onReply={props.onReply} />
         )
       ) : null}
     </Modal>
   );
 }
 
-function OtherNote(props: { note: UserNote; onClose: () => void; onOpenRoom: (room: Room) => void }) {
+function OtherNote(props: {
+  note: UserNote;
+  onClose: () => void;
+  rooms: Room[];
+  onReply: (room: Room, rich: RichPayload) => Promise<void>;
+}) {
   const { note, onClose } = props;
   const queryClient = useQueryClient();
   const [reply, setReply] = useState('');
@@ -76,16 +84,18 @@ function OtherNote(props: { note: UserNote; onClose: () => void; onOpenRoom: (ro
     }
     setSending(true);
     try {
-      const room = await api.createDirectRoom(note.userId);
-      await api.sendMessage(room.id, '', undefined, undefined, undefined, undefined, {
+      // A 1-1 room already in the list needs no round trip; hidden or brand-new ones come from BE
+      const room =
+        props.rooms.find((r) => isDirectRoom(r) && r.peerUserId === note.userId) ??
+        (await api.createDirectRoom(note.userId));
+      onClose();
+      await props.onReply(room, {
         type: 'noteReply',
         // BE cần noteText khi không có GIF: ghi chú chỉ có ghi âm thì trích dẫn là "🎤 Ghi âm"
         noteText: note.text || (note.voiceUrl ? NOTE_VOICE_LABEL : ''),
         ...(note.gifUrl ? { noteGifUrl: note.gifUrl } : {}),
         reply: text,
       });
-      onClose();
-      props.onOpenRoom(room);
     } catch (err) {
       message.error(errorText(err, 'Không gửi được trả lời'));
     } finally {
@@ -99,7 +109,10 @@ function OtherNote(props: { note: UserNote; onClose: () => void; onOpenRoom: (ro
       <NoteVoice note={note} />
       <UserAvatar size={80} src={note.avatarUrl} name={note.name} zoomable={false} className="avatar-initials" />
       <strong className="note-view-name">{note.name}</strong>
-      <small className="note-view-meta">Đăng {formatShort(note.createdAt)}</small>
+      <small className="note-view-meta">
+        Đăng {formatShort(note.createdAt)}
+        {note.closeFriendsOnly ? ' · Bạn thân' : ''}
+      </small>
       {/* Same tray as reacting to a chat message (long-press sheet): pill, round buttons, picked = filled circle */}
       <div className="note-react-row msg-sheet-reactions" role="group" aria-label="Thả cảm xúc">
         {NOTE_REACTIONS.map((emoji) => {
@@ -182,7 +195,9 @@ function MyNote(props: { note: UserNote; onClose: () => void; onCompose: () => v
     <div className="note-view">
       <NoteBubble note={note} large />
       <NoteVoice note={note} />
-      <small className="note-view-meta">Còn {hoursLeft} giờ</small>
+      <small className="note-view-meta">
+        {note.closeFriendsOnly ? 'Chỉ bạn thân xem được · ' : ''}Còn {hoursLeft} giờ
+      </small>
       <div className="note-view-section">
         <div className="note-view-section-title">Cảm xúc ({total})</div>
         {groups.length ? (

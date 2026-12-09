@@ -24,6 +24,7 @@ import type {
 } from "@/features/spaces/types";
 import type {
   BlockedUser,
+  CloseFriend,
   ChatDocPage,
   ChatDocQuery,
   ChatFile,
@@ -1438,21 +1439,32 @@ export const api = {
   userNotes() {
     return request<UserNote[]>("/user-notes");
   },
-  saveMyNote(input: { text: string; gifUrl?: string }) {
+  saveMyNote(input: { text: string; gifUrl?: string; closeFriendsOnly?: boolean }) {
     return request<UserNote>("/user-notes/me", {
       method: "PUT",
       body: JSON.stringify(input),
     });
   },
   /** Voice note (+ optional short text); replaces the current note like saveMyNote. */
-  postVoiceNote(blob: Blob, text: string) {
+  postVoiceNote(blob: Blob, text: string, closeFriendsOnly = false) {
     const form = new FormData();
     form.append("file", blob, blob.type.includes("mp4") ? "note.m4a" : blob.type.includes("ogg") ? "note.ogg" : "note.webm");
     form.append("text", text);
+    form.append("closeFriendsOnly", String(closeFriendsOnly));
     return uploadForm<UserNote>("/user-notes/me/voice", form);
   },
   deleteMyNote() {
     return request<void>("/user-notes/me", { method: "DELETE" });
+  },
+  /** My close friends (private one-way list), by name. */
+  closeFriends() {
+    return request<CloseFriend[]>("/user-notes/close-friends");
+  },
+  addCloseFriend(userId: string) {
+    return request<void>(`/user-notes/close-friends/${userId}`, { method: "PUT" });
+  },
+  removeCloseFriend(userId: string) {
+    return request<void>(`/user-notes/close-friends/${userId}`, { method: "DELETE" });
   },
   /** Adds one reaction; repeatable and never removable. Returns my new count for that emoji. */
   reactNote(noteId: string, emoji: string) {

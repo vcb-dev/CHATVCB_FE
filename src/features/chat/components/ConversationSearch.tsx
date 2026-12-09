@@ -11,11 +11,12 @@ import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { topicKeyOf } from '@/lib/topicConstants';
 import type { ChatMessage, Room, RoomMember, RoomMessageSearch, RoomTopic } from '@/types';
 import { formatShort } from '../utils/datetime';
+import { withMentionNames } from '../utils/mentions';
 
 const { RangePicker } = DatePicker;
 
 function snippetText(hit: ChatMessage): string {
-  if (hit.content) return hit.content;
+  if (hit.content) return withMentionNames(hit.content, hit.mentionNames);
   if (hit.imageId || (hit.images && hit.images.length > 0)) return '[Ảnh]';
   if (hit.fileId || hit.fileName) return `[Tệp] ${hit.fileName ?? ''}`.trim();
   return '';

@@ -62,7 +62,8 @@ export function groupReactionsByUser(reactions: UserNoteReaction[]): ReactorGrou
 
 /**
  * People on the "Đang hoạt động" strip after my own tile: everyone online plus offline people with a note,
- * ranked online → most recent 1-1 chat → shares a group with me → has a note → the rest (by name), then cut to `max`.
+ * ranked close friend → online → most recent 1-1 chat → shares a group with me → has a note → the rest (by name),
+ * then cut to `max`. A close friend still needs to be online or have a note to get a tile.
  */
 export function stripEntries(args: {
   meId: string;
@@ -72,6 +73,8 @@ export function stripEntries(args: {
   lastChatAt?: Map<string, number>;
   /** People who share at least one group with me */
   groupMates?: Set<string>;
+  /** My close friends: always ahead of everyone else */
+  closeFriends?: ReadonlySet<string>;
   max: number;
 }): StripEntry[] {
   const people = new Map<string, StripEntry>();
@@ -90,6 +93,7 @@ export function stripEntries(args: {
   return [...people.values()]
     .sort(
       (a, b) =>
+        flag(Boolean(args.closeFriends?.has(b.id))) - flag(Boolean(args.closeFriends?.has(a.id))) ||
         flag(b.online) - flag(a.online) ||
         chatAt(b.id) - chatAt(a.id) ||
         flag(Boolean(args.groupMates?.has(b.id))) - flag(Boolean(args.groupMates?.has(a.id))) ||

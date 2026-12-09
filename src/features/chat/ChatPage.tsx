@@ -26,7 +26,7 @@ import { canAccessWorkspace } from '@/lib/workspaces';
 import { ProfileDrawer } from '@/features/profile/ProfileDrawer';
 import { SendCardModal } from '@/features/profile/SendCardModal';
 import { UserProfileModal } from '@/features/profile/UserProfileModal';
-import type { CallMode, ChatMessage, Room, Task, TaskPreset, User } from '@/types';
+import type { CallMode, ChatMessage, RichPayload, Room, Task, TaskPreset, User } from '@/types';
 import type { SpaceTarget } from '@/features/spaces/types';
 import { takeSpaceParams } from '@/features/spaces/utils/spaceParams';
 import { CallOverlay } from './components/CallOverlay';
@@ -409,11 +409,18 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
     setRooms: roomList.setRooms,
     markMessageRead: chat.markMessageRead,
   });
+  // Note reply: open the 1-1 chat first (its upsert carries the room as fetched before sending),
+  // then send like the composer so the message shows at once and the room jumps to the top.
+  const replyToNote = async (target: Room, rich: RichPayload) => {
+    await openRoomInGeneral(target);
+    sender.send({ content: '', rich }, target.id);
+  };
   const react = useReactMessage(user);
   const composer = useComposer({
     roomId,
     threadKey,
     messages: chat.messages,
+    members: chat.members,
     send: sender.send,
     setMessages: chat.setMessages,
     setError,
@@ -1007,7 +1014,8 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
         note={viewedNote}
         onClose={() => setNoteView(null)}
         onCompose={() => setNoteView({ kind: 'compose' })}
-        onOpenRoom={openRoomInGeneral}
+        rooms={rooms}
+        onReply={replyToNote}
       />
       <TaskModal
         open={tools.toolModal === 'task'}

@@ -4454,6 +4454,38 @@ button.app-menu-foot-item:hover {
   color: var(--ui-text-3);
 }
 
+/* Ghi chú chỉ cho bạn thân: viền xanh lá + ngôi sao ở góc (kiểu Instagram) */
+.note-bubble.close-friends,
+.note-bubble.close-friends::after {
+  border-color: var(--ui-success);
+}
+
+.note-bubble.close-friends {
+  box-shadow: 0 0 0 1px var(--ui-success), var(--ui-shadow-1);
+}
+
+.note-bubble-star {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ui-success);
+  color: #fff;
+  font-size: 8px;
+}
+
+.note-bubble.large .note-bubble-star {
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+}
+
 .note-bubble-text {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -10370,11 +10402,53 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 /* Popup @ có avatar (MentionOption) */
+/* Zalo-style mention popup: 48px rows, 32px avatars, rounded card */
+.mention-popup.ant-mentions-dropdown {
+  min-width: 300px;
+  padding: 6px 0;
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-pop);
+  overflow: hidden;
+}
+
+.mention-popup .ant-mentions-dropdown-menu {
+  max-height: min(420px, 60vh);
+  padding: 0;
+}
+
+.mention-popup .ant-mentions-dropdown-menu-item {
+  padding: 8px 16px;
+  border-radius: 0;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ui-text);
+}
+
+.mention-popup .ant-mentions-dropdown-menu-item-active,
+.mention-popup .ant-mentions-dropdown-menu-item:hover {
+  background: var(--ui-bg-hover);
+}
+
 .mention-option {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
+}
+
+.mention-option-dot {
+  margin: 0 6px;
+  color: var(--ui-text-3);
+}
+
+.mention-option-hint {
+  color: var(--ui-primary);
+}
+
+.mention-option-at {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .mention-option > :first-child {
@@ -10537,17 +10611,17 @@ body {
   box-sizing: border-box;
 }
 
-/* Hỏi bật thông báo một lần (NotifyPrompt) */
+/* Thông báo đang bị chặn: nhắc cách bật lại mỗi lần vào (NotifyPrompt) */
 .notify-prompt {
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
   bottom: max(16px, env(safe-area-inset-bottom));
   z-index: 950;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 10px;
   width: min(440px, calc(100vw - 32px));
-  padding: 10px 10px 10px 14px;
+  padding: 12px 12px 10px 14px;
   border: 1px solid var(--ui-border);
   border-radius: 16px;
   background: var(--ui-bg-panel);
@@ -10558,15 +10632,30 @@ body {
 
 .notify-prompt-icon {
   flex-shrink: 0;
+  margin-top: 2px;
   color: var(--ui-primary);
   font-size: 18px;
 }
 
-.notify-prompt-text {
+.notify-prompt-body {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.45;
+}
+
+.notify-prompt-steps {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+
+.notify-prompt-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
 }
 
 @media (max-width: 800px) {
@@ -10610,6 +10699,16 @@ body {
   color: var(--ui-text-2);
 }
 
+.expiry-custom {
+  margin: 10px 0 0 24px;
+}
+
+.expiry-custom-error {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ui-danger);
+}
+
 .pending-view-once {
   align-self: center;
   display: inline-flex;
@@ -10629,6 +10728,15 @@ body {
   border-color: var(--ui-primary-deep);
   background: var(--ui-primary-deep);
   color: #fff;
+}
+
+/* The card stands on its own like file/poll cards: no blue "mine" bubble frame around it */
+.row .bubble.view-once,
+.row.mine .bubble.view-once {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-text);
 }
 
 .view-once-card {

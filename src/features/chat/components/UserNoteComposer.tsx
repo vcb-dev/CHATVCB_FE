@@ -1,5 +1,5 @@
 import { AudioOutlined, CloseOutlined, GifOutlined, SmileOutlined } from '@ant-design/icons';
-import { Button, Input, Modal, message } from 'antd';
+import { Button, Input, Modal, Segmented, message } from 'antd';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, fileSrc } from '@/api/client';
@@ -9,16 +9,23 @@ import { errorText } from '@/lib/errors';
 import { isImeComposing } from '@/lib/keyboard';
 import { NOTE_TEXT_MAX, NOTE_VOICE_MAX_MS } from '@/lib/userNoteConstants';
 import type { User } from '@/types';
+import { useCloseFriends } from '../hooks/useCloseFriends';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { StickerPanel } from './StickerButton';
 import { VoiceBubble } from './VoiceBubble';
 import { VoiceRecorderBar } from './VoiceRecorderBar';
 
 type RecordedVoice = { blob: Blob; url: string; durationMs: number };
+type Audience = 'all' | 'close';
+
+const AUDIENCE_OPTIONS: { label: string; value: Audience }[] = [
+  { label: 'Mọi người', value: 'all' },
+  { label: 'Bạn thân', value: 'close' },
+];
 
 /**
  * "Ghi chú mới" like Messenger: short text + emoji + GIF, or a voice clip (≤ 30 s) with optional text,
- * visible company-wide for 24 hours. Posting replaces the current note.
+ * visible for 24 hours company-wide or to my close friends only. Posting replaces the current note.
  */
 export function UserNoteComposer(props: { open: boolean; user: User; onClose: () => void }) {
   const { open, user, onClose } = props;
@@ -28,6 +35,8 @@ export function UserNoteComposer(props: { open: boolean; user: User; onClose: ()
   const [panel, setPanel] = useState<'emoji' | 'gif' | null>(null);
   const [saving, setSaving] = useState(false);
   const [voice, setVoice] = useState<RecordedVoice | null>(null);
+  const [audience, setAudience] = useState<Audience>('all');
+  const closeFriends = useCloseFriends(open);
   const recorder = useVoiceRecorder({
     roomId: 'user-note',
     maxMs: NOTE_VOICE_MAX_MS,
@@ -45,6 +54,7 @@ export function UserNoteComposer(props: { open: boolean; user: User; onClose: ()
       setGifUrl(null);
       setPanel(null);
       setVoice(null);
+      setAudience('all');
     }
   }, [open]);
 
@@ -63,10 +73,11 @@ export function UserNoteComposer(props: { open: boolean; user: User; onClose: ()
     }
     setSaving(true);
     try {
+      const closeFriendsOnly = audience === 'close';
       if (voice) {
-        await api.postVoiceNote(voice.blob, text.trim());
+        await api.postVoiceNote(voice.blob, text.trim(), closeFriendsOnly);
       } else {
-        await api.saveMyNote({ text: text.trim(), ...(gifUrl ? { gifUrl } : {}) });
+        await api.saveMyNote({ text: text.trim(), ...(gifUrl ? { gifUrl } : {}), closeFriendsOnly });
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.userNotes });
       message.success('Đã chia sẻ ghi chú');
@@ -179,8 +190,21 @@ export function UserNoteComposer(props: { open: boolean; user: User; onClose: ()
             }}
           />
         ) : null}
-        <p className="note-compose-hint">Mọi người trong công ty xem được ghi chú của bạn trong 24 giờ.</p>
+        <Segmented<Audience> options={AUDIENCE_OPTIONS} value={audience} onChange={setAudience} />
+        <p className="note-compose-hint">{audienceHint(audience, closeFriends.friends?.length)}</p>
       </div>
     </Modal>
   );
+}
+
+function audienceHint(audience: Audience, closeFriendCount: number | undefined): string {
+  if (audience === 'all') {
+    return 'Mọi người trong công ty xem được ghi chú của bạn trong 24 giờ.';
+  }
+  if (closeFriendCount === 0) {
+    return 'Bạn chưa có bạn thân nào, nên chỉ mình bạn xem được ghi chú này. Thêm bạn thân trong menu chat 1-1 hoặc Thông tin tài khoản.';
+  }
+  return closeFriendCount
+    ? `Chỉ ${closeFriendCount} bạn thân của bạn xem được ghi chú này trong 24 giờ.`
+    : 'Chỉ bạn thân của bạn xem được ghi chú này trong 24 giờ.';
 }

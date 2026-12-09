@@ -142,6 +142,15 @@
   color: var(--ui-text-3);
 }
 
+/* Hồ sơ của mình: tiêu đề "Bạn thân" + nút Thêm cùng một hàng */
+.profile-close-friends-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
 /* Hồ sơ của mình: danh sách người đã chặn */
 .blocked-list {
   list-style: none;

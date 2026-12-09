@@ -303,6 +303,7 @@ export function buildTempMessage(input: {
   images?: { id: string; url: string }[];
   file?: { url: string; name: string; sizeBytes?: number; mimeType?: string };
   expiresAt?: string;
+  mentionNames?: Record<string, string>;
 }): ChatMessage {
   return {
     id: `tmp-${input.clientId}`,
@@ -326,6 +327,8 @@ export function buildTempMessage(input: {
     replyTo: input.replyTo ? replyOf(input.replyTo) : null,
     reactions: [],
     expiresAt: input.expiresAt ?? null,
+    // Tên tag của chữ mình gõ + của tin được trả lời (trích dẫn cũng hiện tên)
+    mentionNames: { ...input.replyTo?.mentionNames, ...input.mentionNames },
     createdAt: new Date().toISOString(),
   };
 }

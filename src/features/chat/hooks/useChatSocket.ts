@@ -66,7 +66,7 @@ import type {
   CallStartedEvent,
 } from '@/types';
 import type { CallSocketEvent } from '../utils/callEvents';
-import { mentionsAllowed, mentionsUser } from '../utils/mentions';
+import { mentionsAllowed, mentionsUser, withMentionNames } from '../utils/mentions';
 import { hasTemp, movedInTime, sortMessages } from '../utils/messageCache';
 import {
   addIncoming,
@@ -165,7 +165,7 @@ export function useChatSocket(options: Options) {
         body: isReminderDue
           ? message.content
           : (message.rich ? richLabel(message.rich) : '') ||
-            message.content.trim() ||
+            withMentionNames(message.content.trim(), message.mentionNames) ||
             (isVoice(message) ? 'Tin nhắn thoại' : '') ||
             (message.fileName ? `[Tệp] ${message.fileName}` : '') ||
             (message.imageUrl ? 'Đã gửi một ảnh' : 'Tin nhắn mới'),

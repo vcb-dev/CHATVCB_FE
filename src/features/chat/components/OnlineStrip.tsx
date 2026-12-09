@@ -8,6 +8,7 @@ import { UserAvatar } from '@/components/UserAvatar';
 import type { LastSeenMap, PresenceUser, Room, User, UserNote } from '@/types';
 import { lastSeenShort } from '../utils/presence';
 import { isDirectRoom } from '../utils/rooms';
+import { useCloseFriends } from '../hooks/useCloseFriends';
 import { useHorizontalWheel } from '../hooks/useHorizontalWheel';
 import { reactionSummary, stripEntries, type NoteViewTarget } from '../utils/userNotes';
 import { NoteBubble } from './NoteBubble';
@@ -54,6 +55,7 @@ export function OnlineStrip(props: {
     staleTime: STRIP_GROUP_MATES_STALE_MS,
   });
   const groupMates = useMemo(() => new Set(groupMatesQuery.data ?? []), [groupMatesQuery.data]);
+  const { ids: closeFriends } = useCloseFriends();
 
   // Giờ tin cuối của phòng 1-1 với từng người (phòng 1-1 chỉ có trong danh sách khi đã có tin)
   const lastChatAt = useMemo(() => {
@@ -74,9 +76,10 @@ export function OnlineStrip(props: {
         notesByUser: notes.byUser,
         lastChatAt,
         groupMates,
+        closeFriends,
         max: MAX_ONLINE,
       }),
-    [user.id, onlineUsers, notes.byUser, lastChatAt, groupMates],
+    [user.id, onlineUsers, notes.byUser, lastChatAt, groupMates, closeFriends],
   );
   const mine = notes.mine;
   const mineSummary = reactionSummary(mine?.reactions ?? []);

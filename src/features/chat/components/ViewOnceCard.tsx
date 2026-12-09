@@ -5,7 +5,8 @@ import { ApiError, api, fileSrc } from '@/api/client';
 import type { ChatMessage } from '@/types';
 
 /**
- * Ảnh xem 1 lần. Payload không có URL: người nhận bấm thì BE trả URL đúng một lần rồi ghi lại là đã xem.
+ * Ảnh xem 1 lần. Payload không có URL: bấm thì BE mới trả URL. Người nhận mở đúng một lần (BE ghi lại là đã xem);
+ * người gửi xem lại ảnh của mình bao nhiêu lần cũng được và không tính vào "đã mở".
  * Khung xem không có nút tải về / sao chép như ảnh thường.
  */
 export function ViewOnceCard({ message, userId }: { message: ChatMessage; userId: string }) {
@@ -15,19 +16,7 @@ export function ViewOnceCard({ message, userId }: { message: ChatMessage; userId
   const [openedHere, setOpenedHere] = useState(false);
   const mine = message.userId === userId;
   const openedBy = message.viewOnceOpenedBy ?? [];
-  const opened = openedHere || openedBy.includes(userId);
-
-  if (mine) {
-    return (
-      <div className="view-once-card is-mine">
-        <EyeOutlined />
-        <span>
-          <strong>Ảnh xem 1 lần</strong>
-          <small>{openedBy.length ? `${openedBy.length} người đã mở` : 'Chưa ai mở'}</small>
-        </span>
-      </div>
-    );
-  }
+  const opened = !mine && (openedHere || openedBy.includes(userId));
 
   if (opened && !url) {
     return (
@@ -47,10 +36,12 @@ export function ViewOnceCard({ message, userId }: { message: ChatMessage; userId
     setOpening(true);
     try {
       const res = await api.openViewOnce(message.roomId, message.id);
-      setOpenedHere(true);
+      if (!mine) {
+        setOpenedHere(true);
+      }
       setUrl(res.url);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 410) {
+      if (!mine && err instanceof ApiError && err.status === 410) {
         setOpenedHere(true);
       }
       antMessage.error(err instanceof Error ? err.message : 'Không mở được ảnh.');
@@ -58,6 +49,12 @@ export function ViewOnceCard({ message, userId }: { message: ChatMessage; userId
       setOpening(false);
     }
   }
+
+  const hint = opening
+    ? 'Đang mở…'
+    : mine
+      ? `${openedBy.length ? `${openedBy.length} người đã mở` : 'Chưa ai mở'} · Bấm để xem`
+      : 'Bấm để xem. Đóng lại là không xem lại được.';
 
   return (
     <>
@@ -72,8 +69,8 @@ export function ViewOnceCard({ message, userId }: { message: ChatMessage; userId
       >
         <EyeOutlined />
         <span>
-          <strong>Ảnh · Xem 1 lần</strong>
-          <small>{opening ? 'Đang mở…' : 'Bấm để xem. Đóng lại là không xem lại được.'}</small>
+          <strong>{mine ? 'Ảnh xem 1 lần' : 'Ảnh · Xem 1 lần'}</strong>
+          <small>{hint}</small>
         </span>
       </button>
       {url ? (
@@ -86,7 +83,7 @@ export function ViewOnceCard({ message, userId }: { message: ChatMessage; userId
             src: fileSrc(url),
             onOpenChange: (next) => {
               if (!next) {
-                // Đóng khung xem là hết: bỏ URL khỏi bộ nhớ, ô chuyển sang "Ảnh đã được xem"
+                // Đóng khung xem: bỏ URL khỏi bộ nhớ. Người nhận chuyển sang "Ảnh đã được xem", người gửi giữ ô để xem lại
                 setUrl(null);
               }
             },

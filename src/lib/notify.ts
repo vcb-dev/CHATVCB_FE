@@ -1,5 +1,5 @@
 import { dropPushSubscription, pushActive, syncPushSubscription } from './push';
-import { swSupported } from './pwa';
+import { isIos, isStandalone, swSupported } from './pwa';
 import { PUSH_BADGE, PUSH_ICON } from './pwaConstants';
 import { clearTabAlert, flashTabAlert } from './tabBadge';
 
@@ -30,6 +30,9 @@ export function setNotifyEnabled(on: boolean) {
   }
 }
 
+/** Hộp xin quyền đang mở: lần gọi thứ hai (lần chạm đầu tiên + công tắc trong menu) dùng chung, không mở hộp nữa */
+let asking: Promise<NotificationPermission> | null = null;
+
 export async function requestNotifyPermission() {
   if (!notifyEnabled()) {
     return 'denied';
@@ -43,7 +46,10 @@ export async function requestNotifyPermission() {
   if (Notification.permission === 'granted' || Notification.permission === 'denied') {
     return Notification.permission;
   }
-  return Notification.requestPermission();
+  asking ??= Notification.requestPermission().finally(() => {
+    asking = null;
+  });
+  return asking;
 }
 
 /** Công tắc "Thông báo tin nhắn" bật khi người dùng bật VÀ trình duyệt đã cho phép (Electron: quyền do macOS giữ) */
@@ -76,28 +82,56 @@ export async function toggleNotify(on: boolean): Promise<boolean> {
   return true;
 }
 
-/** Hỏi bật thông báo một lần khi trình duyệt chưa được hỏi (thay cho tự xin quyền lúc mở app, iOS chặn kiểu đó) */
-const ASKED_KEY = 'chatvcb.notify.asked';
-
-export function shouldAskNotify() {
-  if (window.chatvcb?.isElectron || typeof Notification === 'undefined') {
-    return false;
+/**
+ * Quyền thông báo của trình duyệt mà NotifyPrompt cần lo: `default` thì hỏi ở lần chạm đầu tiên, `denied` thì nhắc
+ * cách bật lại mỗi lần vào. `null`: không cần lo (app Mac giữ quyền ở macOS, trình duyệt không có thông báo,
+ * hoặc người dùng đã tắt "Thông báo tin nhắn" trong menu).
+ */
+export function browserNotifyPermission(): NotificationPermission | null {
+  if (window.chatvcb?.isElectron || typeof Notification === 'undefined' || !notifyEnabled()) {
+    return null;
   }
-  try {
-    return (
-      Notification.permission === 'default' && notifyEnabled() && localStorage.getItem(ASKED_KEY) !== '1'
-    );
-  } catch {
-    return false;
-  }
+  return Notification.permission;
 }
 
-export function markNotifyAsked() {
-  try {
-    localStorage.setItem(ASKED_KEY, '1');
-  } catch {
-    // chế độ riêng tư: lần sau hỏi lại
+/**
+ * Các bước bật lại thông báo đã bị chặn, theo thiết bị / trình duyệt đang dùng. Trang web không mở lại được hộp
+ * xin quyền khi đã chặn (requestPermission trả `denied` ngay), người dùng phải tự đổi trong cài đặt.
+ */
+export function blockedNotifySteps(): string[] {
+  const ua = navigator.userAgent;
+  const host = window.location.host;
+  if (isIos()) {
+    return ['Mở Cài đặt của iPhone → Thông báo → CHATVCB', 'Bật "Cho phép thông báo" rồi quay lại app'];
   }
+  if (/Android/.test(ua)) {
+    return [
+      isStandalone()
+        ? 'Nhấn giữ icon CHATVCB → Thông tin ứng dụng → Thông báo → bật'
+        : `Chrome ⋮ → Cài đặt → Cài đặt trang web → Thông báo → ${host} → Cho phép`,
+      'Quay lại app',
+    ];
+  }
+  const mac = /Macintosh/.test(ua);
+  if (/Firefox\//.test(ua)) {
+    return ['Bấm biểu tượng ổ khoá cạnh thanh địa chỉ', 'Xoá dòng "Gửi thông báo: Đã chặn" (dấu ×) rồi tải lại trang'];
+  }
+  if (mac && !('userAgentData' in navigator)) {
+    return [
+      `Safari → Cài đặt → Trang web → Thông báo → ${host} → Cho phép`,
+      'Kiểm thêm Cài đặt hệ thống → Thông báo → Safari → bật "Cho phép thông báo"',
+    ];
+  }
+  // Chrome, Edge, Cốc Cốc, Opera: site permission is per site, so it also covers the installed app window
+  return [
+    isStandalone()
+      ? `Mở ${host} trong trình duyệt, bấm biểu tượng bên trái thanh địa chỉ`
+      : 'Bấm biểu tượng bên trái thanh địa chỉ',
+    'Thông báo → Cho phép, rồi quay lại app',
+    mac
+      ? 'Vẫn không thấy thông báo: Cài đặt hệ thống → Thông báo → Google Chrome (hoặc CHATVCB nếu đã cài app) → bật'
+      : 'Vẫn không thấy thông báo: Cài đặt Windows → Hệ thống → Thông báo → bật cho trình duyệt',
+  ];
 }
 
 async function showSystemNotification(

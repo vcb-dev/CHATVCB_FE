@@ -294,6 +294,7 @@ export function replyOf(message: ChatMessage): MessageReply {
 export function buildTempMessage(input: {
   clientId: string;
   roomId: string;
+  topicId?: string;
   user: { id: string; name: string; avatarUrl?: string };
   content: string;
   replyTo?: ChatMessage | null;
@@ -308,6 +309,7 @@ export function buildTempMessage(input: {
     clientId: input.clientId,
     sendState: 'sending',
     roomId: input.roomId,
+    topicId: input.topicId ?? null,
     userId: input.user.id,
     authorName: input.user.name,
     authorAvatarUrl: input.user.avatarUrl,

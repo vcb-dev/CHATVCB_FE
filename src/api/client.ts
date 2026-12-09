@@ -72,6 +72,8 @@ import type {
   RoomNote,
   RoomPrefs,
   RoomRead,
+  RoomTopic,
+  RoomTopicSummary,
   RoomSearch,
   RoomsPage,
   ShareRole,
@@ -284,15 +286,18 @@ export const api = {
     );
     return Array.isArray(res) ? res : (res?.data ?? []);
   },
-  async messages(roomId: string, cursor?: string): Promise<MessagesPage> {
-    const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  async messages(roomId: string, cursor?: string, topicKey?: string): Promise<MessagesPage> {
+    const params = new URLSearchParams();
+    if (cursor) params.set("cursor", cursor);
+    if (topicKey) params.set("topicId", topicKey);
+    const qs = params.toString();
     const res = await request<
       | ChatMessage[]
       | {
           data: ChatMessage[];
           meta?: { hasMore: boolean; nextCursor: string | null };
         }
-    >(`/rooms/${roomId}/messages${q}`);
+    >(`/rooms/${roomId}/messages${qs ? `?${qs}` : ""}`);
     if (Array.isArray(res)) {
       return { data: res, meta: { hasMore: false, nextCursor: null } };
     }
@@ -314,6 +319,7 @@ export const api = {
     if (params.from) sp.set("from", params.from);
     if (params.to) sp.set("to", params.to);
     if (params.cursor) sp.set("cursor", params.cursor);
+    if (params.topicId) sp.set("topicId", params.topicId);
     const qs = sp.toString();
     return request<MessagesPage>(
       `/rooms/${roomId}/messages/search${qs ? `?${qs}` : ""}`,
@@ -329,7 +335,7 @@ export const api = {
     rich?: RichPayload,
     clientId?: string,
     signal?: AbortSignal,
-    options?: { expiresInSec?: number; viewOnce?: boolean },
+    options?: { expiresInSec?: number; viewOnce?: boolean; topicId?: string },
   ) {
     return request<ChatMessage>(`/rooms/${roomId}/messages`, {
       method: "POST",
@@ -344,6 +350,7 @@ export const api = {
         clientId,
         expiresInSec: options?.expiresInSec,
         viewOnce: options?.viewOnce,
+        topicId: options?.topicId,
       }),
     });
   },
@@ -490,6 +497,21 @@ export const api = {
       body: JSON.stringify(patch),
     });
   },
+  topics(roomId: string) {
+    return request<RoomTopic[]>(`/rooms/${roomId}/topics`);
+  },
+  createTopic(roomId: string, input: { title: string; iconEmoji?: string }) {
+    return request<RoomTopicSummary>(`/rooms/${roomId}/topics`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  updateTopic(roomId: string, topicId: string, patch: { title?: string; iconEmoji?: string; closed?: boolean }) {
+    return request<RoomTopicSummary>(`/rooms/${roomId}/topics/${topicId}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+  },
   getInvite(roomId: string): Promise<{ token: string | null }> {
     return request<{ token: string | null }>(`/rooms/${roomId}/invite`);
   },
@@ -627,8 +649,9 @@ export const api = {
   links(roomId: string) {
     return request<RoomLink[]>(`/rooms/${roomId}/links`);
   },
-  pins(roomId: string) {
-    return request<ChatMessage[]>(`/rooms/${roomId}/pins`);
+  pins(roomId: string, topicKey?: string) {
+    const query = topicKey ? `?topicId=${encodeURIComponent(topicKey)}` : "";
+    return request<ChatMessage[]>(`/rooms/${roomId}/pins${query}`);
   },
   pinMessage(roomId: string, messageId: string, pinned: boolean) {
     return request<ChatMessage>(`/rooms/${roomId}/messages/${messageId}/pin`, {
@@ -661,8 +684,9 @@ export const api = {
   gallery(roomId: string) {
     return request<GalleryImage[]>(`/rooms/${roomId}/images`);
   },
-  reads(roomId: string) {
-    return request<RoomRead[]>(`/rooms/${roomId}/reads`);
+  reads(roomId: string, topicKey?: string) {
+    const query = topicKey ? `?topicId=${encodeURIComponent(topicKey)}` : "";
+    return request<RoomRead[]>(`/rooms/${roomId}/reads${query}`);
   },
   markRead(roomId: string, messageId: string) {
     return request<RoomRead[]>(`/rooms/${roomId}/read`, {
@@ -1221,6 +1245,7 @@ export const api = {
       multiple: boolean;
       allowAddOptions: boolean;
       closesAt?: string;
+      topicId?: string;
     },
   ) {
     return request<ChatMessage>(`/rooms/${roomId}/polls`, {
@@ -1304,6 +1329,7 @@ export const api = {
       notes?: string;
       dueAt?: string;
       repeat?: { frequency: TaskFrequency; endsAt?: string };
+      topicId?: string;
     },
   ) {
     return request<ChatMessage>(`/rooms/${roomId}/tasks`, {
@@ -1349,7 +1375,7 @@ export const api = {
   },
   createReminder(
     roomId: string,
-    input: { title: string; remindAt: string; repeat: string },
+    input: { title: string; remindAt: string; repeat: string; topicId?: string },
   ) {
     return request<Reminder>(`/rooms/${roomId}/reminders`, {
       method: "POST",
@@ -1374,7 +1400,7 @@ export const api = {
   notes(roomId: string) {
     return request<RoomNote[]>(`/rooms/${roomId}/notes`);
   },
-  createNote(roomId: string, input: { title: string; content: string }) {
+  createNote(roomId: string, input: { title: string; content: string; topicId?: string }) {
     return request<RoomNote>(`/rooms/${roomId}/notes`, {
       method: "POST",
       body: JSON.stringify(input),

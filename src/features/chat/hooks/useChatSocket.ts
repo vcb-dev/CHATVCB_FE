@@ -16,6 +16,7 @@ import { closeSocket, connectSocket } from '@/api/socket';
 import { applyNewsCommentCount, applyNewsReactions, refreshNewsCommentPreview } from '@/lib/newsCache';
 import { isChatVisible, notifyIncoming } from '@/lib/notify';
 import { onPushEndpointChange, pushEndpoint } from '@/lib/push';
+import { TOPIC_GENERAL_KEY, topicKeyOf } from '@/lib/topicConstants';
 import { USER_NOTES_EVENT } from '@/lib/userNoteConstants';
 import type {
   GalleryPendingEvent,
@@ -31,11 +32,13 @@ import type {
   Room,
   RoomMember,
   RoomRead,
+  RoomReadEvent,
   RoomReadsEvent,
   RoomRemovedEvent,
   RoomClosedEvent,
   RoomRefreshEvent,
   RoomRequestsEvent,
+  RoomTopicEvent,
   TaskEvent,
   TypingEvent,
   User,
@@ -59,13 +62,13 @@ import {
   getMessages,
   refreshAfterReconnect,
   settleSent,
-  updateMessages,
 } from '../utils/messageStore';
 import { dropRoom } from '../utils/outbox';
 import { isDirectRoom, isRoomMuted, previewOf, upsertRoom } from '../utils/rooms';
 import { hasPendingReaction } from './useReactMessage';
 import { isVoice } from '../utils/attachments';
 import { richLabel } from '../utils/rich';
+import { applyTopicEvent, recordTopicMessage, refreshTopicRoom } from './useTopics';
 
 const TYPING_TTL_MS = 6000;
 
@@ -73,11 +76,12 @@ type Options = {
   user: User;
   myHandle: string;
   roomId: string;
+  topicKey?: string;
   roomIdRef: RefObject<string>;
   rooms: Room[];
   refreshRooms: () => Promise<Room[]>;
   removeRoom: (roomId: string) => void;
-  openRoom: (roomId: string) => void;
+  openRoom: (roomId: string, topicId?: string | null) => void;
   isViewingChat: () => boolean;
   isViewingNews: () => boolean;
   markMessageRead: (message?: ChatMessage, targetRoomId?: string) => void;
@@ -85,8 +89,6 @@ type Options = {
   setPending: Dispatch<SetStateAction<boolean>>;
   setRooms: Dispatch<SetStateAction<Room[]>>;
   setOnline: Dispatch<SetStateAction<PresenceUser[]>>;
-  setReads: Dispatch<SetStateAction<RoomRead[]>>;
-  setPins: Dispatch<SetStateAction<ChatMessage[]>>;
 };
 
 export function useChatSocket(options: Options) {
@@ -105,24 +107,21 @@ export function useChatSocket(options: Options) {
     const {
       roomIdRef,
       isViewingChat,
-      markMessageRead,
-      setMessages,
       setPending,
       setRooms,
       setOnline,
-      setReads,
-      setPins,
     } = latestRef.current;
     const socket = connectSocket();
     socketRef.current = socket;
     const typingTimers = typingTimersRef.current;
 
-    function dropTyping(roomId: string, userId: string) {
-      const key = `${roomId}:${userId}`;
+    function dropTyping(roomId: string, userId: string, topicId?: string | null) {
+      const topicKey = topicKeyOf(topicId);
+      const key = `${roomId}:${topicKey}:${userId}`;
       window.clearTimeout(typingTimers.get(key));
       typingTimers.delete(key);
       setTyping((current) =>
-        current.filter((item) => item.roomId !== roomId || item.userId !== userId),
+        current.filter((item) => item.roomId !== roomId || item.userId !== userId || topicKeyOf(item.topicId) !== topicKey),
       );
     }
 
@@ -159,7 +158,8 @@ export function useChatSocket(options: Options) {
         mentioned: tagged,
         tag: message.id,
         roomId: room.id,
-        onOpen: () => latestRef.current.openRoom(room.id),
+        topicId: message.topicId,
+        onOpen: () => latestRef.current.openRoom(room.id, message.topicId),
       });
     }
 
@@ -175,6 +175,7 @@ export function useChatSocket(options: Options) {
       // Lần nối đầu thì trang vừa tải xong; chỉ nối lại mới lỡ sự kiện phòng
       if (connectedBefore) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.rooms });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.allTopics });
         refreshAfterReconnect(queryClient, roomIdRef.current);
       }
       if (roomIdRef.current) {
@@ -196,31 +197,42 @@ export function useChatSocket(options: Options) {
       }, 300);
     });
     // Đã đọc phòng này trên máy khác (hoặc chính máy này)
-    socket.on('room.read', ({ roomId }: RoomRefreshEvent) => {
+    socket.on('room.read', ({ roomId }: RoomReadEvent) => {
+      if (latestRef.current.rooms.some((room) => room.id === roomId && room.isForum)) {
+        void refreshTopicRoom(queryClient, roomId, setRooms);
+        return;
+      }
       setRooms((current) =>
         current.map((r) =>
           r.id === roomId ? { ...r, unreadCount: 0, mentioned: false, markedUnread: false } : r,
         ),
       );
     });
+    socket.on('room.topic', (payload: RoomTopicEvent) => {
+      applyTopicEvent(queryClient, payload);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.rooms });
+    });
     socket.on('message', (message: ChatMessage) => {
       if (message.userId) {
-        dropTyping(message.roomId, message.userId);
+        dropTyping(message.roomId, message.userId, message.topicId);
       }
       if (message.task) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.roomTasks(message.roomId) });
       }
-      const open = message.roomId === roomIdRef.current;
       const { user, myHandle, rooms, refreshRooms } = latestRef.current;
+      const known = rooms.find((r) => r.id === message.roomId);
+      const topicKey = known?.isForum ? topicKeyOf(message.topicId) : undefined;
+      const open = message.roomId === roomIdRef.current && latestRef.current.topicKey === topicKey;
       const mine = message.userId === user.id;
       // Tin của chính máy này vừa gửi: thay tin tạm (socket thường về trước POST)
       const clientId = message.clientId;
-      if (mine && clientId && hasTemp(getMessages(queryClient, message.roomId), clientId)) {
+      const cached = getMessages(queryClient, message.roomId, topicKey);
+      if (mine && clientId && (hasTemp(cached, clientId) || hasTemp(getMessages(queryClient, message.roomId), clientId))) {
         arrivedClientIds.add(clientId);
         void settleSent(queryClient, clientId, message);
       } else {
         // Mọi phòng có cache đều nhận tin mới (BE gửi tới mọi thành viên), mở lại phòng là thấy ngay
-        addIncoming(queryClient, message, open);
+        addIncoming(queryClient, message, open, topicKey);
       }
       if (open) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.roomMedia(message.roomId) });
@@ -231,7 +243,6 @@ export function useChatSocket(options: Options) {
       const system = message.role === 'system';
       const reminder = message.systemKind === 'reminder.due';
       const shouldAlert = !mine && (!system || reminder);
-      const known = rooms.find((r) => r.id === message.roomId);
       // Chỉ nhóm thật mới có tag; 1-1 và Cloud thì không
       const isTagged = (target: Room | undefined) =>
         !mine &&
@@ -240,8 +251,13 @@ export function useChatSocket(options: Options) {
         mentionsUser(message.content, myHandle, true);
       const tagged = isTagged(known);
       const viewing = open && isViewingChat();
+      const alreadyReceived = cached?.items.some((item) => item.id === message.id);
+      const inc = !alreadyReceived && shouldAlert && !viewing ? 1 : 0;
+      const topicPreview = known?.isForum
+        ? recordTopicMessage(queryClient, message, user.id, inc, tagged && !viewing)
+        : undefined;
       if (!mine && viewing) {
-        markMessageRead(message, message.roomId);
+        latestRef.current.markMessageRead(message, message.roomId);
       }
       if (!known) {
         // refreshRooms gộp trang 1 vào cache và dùng lại lần tải đang chạy
@@ -269,18 +285,24 @@ export function useChatSocket(options: Options) {
         if (!target) {
           return current;
         }
-        const inc = !(mine || (system && !reminder)) ? 1 : 0;
+        const isLatest = !target.isForum || Date.parse(message.createdAt) >= Date.parse(target.updatedAt);
         const updated: Room = {
           ...target,
-          lastMessagePreview: previewOf(message, latestRef.current.user?.id, isDirectRoom(target)),
-          updatedAt: message.createdAt,
-          // "Đánh dấu đã đọc" ở menu phòng gửi id này lên
-          lastMessageId: message.id,
-          unreadCount: viewing ? 0 : target.unreadCount + inc,
-          mentioned: viewing ? false : Boolean(target.mentioned) || tagged,
+          ...(isLatest ? {
+            lastMessagePreview: target.isForum
+              ? (topicPreview ?? target.lastMessagePreview)
+              : previewOf(message, user.id, isDirectRoom(target)),
+            updatedAt: message.createdAt,
+            lastMessageId: message.id,
+          } : {}),
+          unreadCount: !target.isForum && viewing ? 0 : target.unreadCount + inc,
+          mentioned: !target.isForum && viewing ? false : Boolean(target.mentioned) || tagged,
         };
         return upsertRoom(current, updated);
       });
+      if (known.isForum && topicPreview === undefined) {
+        void refreshTopicRoom(queryClient, message.roomId, setRooms, { message, viewerId: user.id });
+      }
     });
     socket.on('gallery.pending', ({ pending, added }: GalleryPendingEvent) => {
       queryClient.setQueryData(queryKeys.galleryReviewCount, { pending });
@@ -338,25 +360,26 @@ export function useChatSocket(options: Options) {
         return;
       }
       if (!payload.typing) {
-        dropTyping(payload.roomId, payload.userId);
+        dropTyping(payload.roomId, payload.userId, payload.topicId);
         return;
       }
-      const key = `${payload.roomId}:${payload.userId}`;
+      const topicKey = topicKeyOf(payload.topicId);
+      const key = `${payload.roomId}:${topicKey}:${payload.userId}`;
       window.clearTimeout(typingTimers.get(key));
       setTyping((current) => {
         const same = (item: TypingEvent) =>
-          item.roomId === payload.roomId && item.userId === payload.userId;
+          item.roomId === payload.roomId && item.userId === payload.userId && topicKeyOf(item.topicId) === topicKey;
         return current.some(same)
           ? current.map((item) => (same(item) ? payload : item))
           : [...current, payload];
       });
       typingTimers.set(
         key,
-        window.setTimeout(() => dropTyping(payload.roomId, payload.userId), TYPING_TTL_MS),
+        window.setTimeout(() => dropTyping(payload.roomId, payload.userId, payload.topicId), TYPING_TTL_MS),
       );
     });
     socket.on('agent.pending', (payload: AgentPendingEvent) => {
-      if (payload.roomId === roomIdRef.current) {
+      if (payload.roomId === roomIdRef.current && !latestRef.current.topicKey) {
         setPending(true);
       }
     });
@@ -382,10 +405,10 @@ export function useChatSocket(options: Options) {
       });
     });
     socket.on('room.reads', (payload: RoomReadsEvent) => {
-      if (payload.roomId !== roomIdRef.current) {
-        return;
-      }
-      setReads(payload.reads);
+      const room = latestRef.current.rooms.find((item) => item.id === payload.roomId);
+      if (!room?.isForum && payload.topicId) return;
+      const key = queryKeys.reads(payload.roomId, room?.isForum ? topicKeyOf(payload.topicId) : undefined);
+      queryClient.setQueryData<RoomRead[]>(key, payload.reads);
     });
     socket.on('message.updated', (message: ChatMessage) => {
       // Tin bị thu hồi không còn message.task nhưng việc đã rời danh sách của phòng
@@ -394,7 +417,9 @@ export function useChatSocket(options: Options) {
       }
       // Còn lần thả cảm xúc của mình chờ server: giữ cảm xúc đang hiện, lấy phần còn lại
       const keepReactions = hasPendingReaction(message.id);
-      updateMessages(queryClient, message.roomId, (cache) => {
+      queryClient.setQueriesData<NonNullable<ReturnType<typeof getMessages>>>(
+        { queryKey: queryKeys.messages(message.roomId) }, (cache) => {
+        if (!cache) return cache;
         const items = cache.items.map((item) => {
           if (item.id === message.id) {
             return keepReactions ? { ...message, reactions: item.reactions } : message;
@@ -418,9 +443,15 @@ export function useChatSocket(options: Options) {
         // Thẻ bình chọn vừa được đưa xuống cuối (đổi giờ): sắp lại theo thời gian
         return { ...cache, items: movedInTime(cache.items, message) ? sortMessages(items) : items };
       });
+      const forum = latestRef.current.rooms.some((item) => item.id === message.roomId && item.isForum);
+      if (forum) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.topics(message.roomId) });
+      }
       if (message.roomId === roomIdRef.current) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.roomMedia(message.roomId) });
-        setPins((current) => {
+        const key = queryKeys.pins(message.roomId, forum ? topicKeyOf(message.topicId) : undefined);
+        queryClient.setQueryData<ChatMessage[]>(key, (current) => {
+          if (!current) return current;
           if (message.pinned && !message.recalled) {
             return [message, ...current.filter((item) => item.id !== message.id)];
           }
@@ -448,7 +479,13 @@ export function useChatSocket(options: Options) {
       }
     });
     socket.on('room.updated', (next: Room) => {
+      const old = latestRef.current.rooms.find((item) => item.id === next.id);
       setRooms((current) => current.map((item) => (item.id === next.id ? { ...item, ...next } : item)));
+      if (typeof next.isForum === 'boolean' && Boolean(old?.isForum) !== next.isForum) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.messages(next.id), refetchType: 'none' });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.topics(next.id), refetchType: 'none' });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.pins(next.id), refetchType: 'none' });
+      }
       void queryClient.invalidateQueries({ queryKey: queryKeys.rooms });
     });
     socket.on('room.requests', (payload: RoomRequestsEvent) => {
@@ -494,7 +531,7 @@ export function useChatSocket(options: Options) {
             return;
           }
           const names = new Map(next.map((item) => [item.id, item.displayName || item.name]));
-          setMessages((current) =>
+          latestRef.current.setMessages((current) =>
             current.map((item) => {
               if (!item.userId) {
                 return item;
@@ -611,9 +648,10 @@ export function useChatSocket(options: Options) {
     joinedRoomRef.current = options.roomId;
   }, [options.roomId]);
 
+  const topicKey = options.topicKey;
   const emitTyping = useCallback((roomId: string, active: boolean) => {
-    socketRef.current?.emit('typing', { roomId, typing: active });
-  }, []);
+    socketRef.current?.emit('typing', { roomId, typing: active, topicId: topicKey === TOPIC_GENERAL_KEY ? null : topicKey });
+  }, [topicKey]);
 
   const emitCall = useCallback((event: string, payload?: unknown) => {
     socketRef.current?.emit(event, payload);

@@ -108,7 +108,7 @@ function mentionToastHtml(title, subtitle, body) {
   </body></html>`;
 }
 
-function openRoom(win, roomId) {
+function openRoom(win, roomId, topicId) {
   if (!win || win.isDestroyed() || !roomId) {
     return;
   }
@@ -117,7 +117,7 @@ function openRoom(win, roomId) {
   }
   win.show();
   win.focus();
-  win.webContents.send('chatvcb:open-room', roomId);
+  win.webContents.send('chatvcb:open-room', roomId, topicId);
 }
 
 function showMentionToast(payload, mainWin) {
@@ -146,7 +146,7 @@ function showMentionToast(payload, mainWin) {
   );
   mentionWin.once('ready-to-show', () => mentionWin.showInactive());
   mentionWin.on('focus', () => {
-    openRoom(mainWin, payload?.roomId);
+    openRoom(mainWin, payload?.roomId, payload?.topicId);
     if (mentionWin && !mentionWin.isDestroyed()) {
       mentionWin.close();
     }
@@ -310,7 +310,7 @@ ipcMain.on('chatvcb:notify', (event, payload) => {
     silent: false,
   });
   toast.on('click', () => {
-    openRoom(win, payload?.roomId);
+    openRoom(win, payload?.roomId, payload?.topicId);
   });
   toast.show();
 });

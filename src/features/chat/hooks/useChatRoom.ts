@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { CHAT_STICK_BOTTOM_PX } from '@/lib/chatScrollConstants';
+import { threadKeyOf, topicKeyOf } from '@/lib/topicConstants';
 import type {
   ChatMessage,
   PageMeta,
@@ -27,6 +28,7 @@ import { isDirectRoom, previewOf, upsertRoom } from '../utils/rooms';
 import { firstUnreadId } from '../utils/unread';
 import { useRoomCacheSetter } from './useRoomCacheSetter';
 import type { Workspace } from './useWorkspace';
+import { refreshTopicRoom } from './useTopics';
 
 const MAX_JUMP_PAGES = 10;
 const EMPTY_READS: RoomRead[] = [];
@@ -54,6 +56,11 @@ function flashMessage(el: HTMLElement) {
 export function useChatRoom({
   user,
   roomId,
+  isForum,
+  topicKey,
+  topicUnread,
+  findRoom,
+  onTopicOpened,
   roomIdRef,
   unreadOnOpenRef,
   workspace,
@@ -66,6 +73,11 @@ export function useChatRoom({
 }: {
   user: User;
   roomId: string;
+  isForum: boolean;
+  topicKey?: string;
+  topicUnread?: number;
+  findRoom: (roomId: string) => Promise<Room>;
+  onTopicOpened: (roomId: string, topicKey: string) => void;
   roomIdRef: RefObject<string>;
   unreadOnOpenRef: RefObject<{ roomId: string; count: number } | null>;
   workspace: Workspace;
@@ -79,40 +91,43 @@ export function useChatRoom({
   paneOpen?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const threadKey = threadKeyOf(roomId, topicKey);
+  const threadRef = useRef(threadKey);
+  threadRef.current = threadKey;
+  const enabled = Boolean(roomId) && (!isForum || Boolean(topicKey));
   // Tin theo phòng nằm trong cache: mở lại phòng đã xem thì hiện ngay, trang mới nhất tải lại ở nền
   // (staleTime 0) rồi trộn trong queryFn. Phòng chưa có cache thì không còn tin của phòng cũ trên màn hình.
   const messagesQuery = useQuery({
-    queryKey: queryKeys.messages(roomId),
-    queryFn: () => loadLatest(queryClient, roomId),
-    enabled: Boolean(roomId),
+    queryKey: queryKeys.messages(roomId, topicKey),
+    queryFn: () => loadLatest(queryClient, roomId, topicKey),
+    enabled,
     staleTime: 0,
     gcTime: MESSAGES_GC_MS,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const cached = roomId ? messagesQuery.data : undefined;
+  const cached = enabled ? messagesQuery.data : undefined;
   const messagesLoaded = Boolean(cached);
   const messages = cached?.items ?? EMPTY_MESSAGES;
   const pageMeta = cached?.meta ?? EMPTY_META;
   // Mọi chỗ sửa danh sách tin (socket, sửa, xóa, thả cảm xúc…) đều tác động lên phòng đang mở
   const setMessages: Dispatch<SetStateAction<ChatMessage[]>> = useCallback(
     (action) => {
-      const openId = roomIdRef.current;
-      if (!openId) {
+      if (!enabled) {
         return;
       }
-      updateMessages(queryClient, openId, (cache) => {
+      updateMessages(queryClient, roomId, (cache) => {
         const items = typeof action === 'function' ? action(cache.items) : action;
         return items === cache.items ? cache : { ...cache, items };
-      });
+      }, topicKey);
     },
-    [queryClient, roomIdRef],
+    [queryClient, enabled, roomId, topicKey],
   );
   // Tin đầu tiên chưa đọc lúc mở phòng; tính một lần mỗi lần mở, ngay lần vẽ đầu có tin
   // (cùng lượt với tin để effect cuộn thấy vạch "Tin nhắn chưa đọc")
-  const openSeqRef = useRef({ roomId: '', seq: 0 });
-  if (openSeqRef.current.roomId !== roomId) {
-    openSeqRef.current = { roomId, seq: openSeqRef.current.seq + 1 };
+  const openSeqRef = useRef({ threadKey: '', seq: 0 });
+  if (openSeqRef.current.threadKey !== threadKey) {
+    openSeqRef.current = { threadKey, seq: openSeqRef.current.seq + 1 };
   }
   const openSeq = openSeqRef.current.seq;
   const unreadRef = useRef<{ seq: number; id: string | null; at: number }>({ seq: 0, id: null, at: 0 });
@@ -120,7 +135,7 @@ export function useChatRoom({
     const opened = unreadOnOpenRef.current;
     const id = firstUnreadId(
       messages.filter((item) => !isTemp(item)),
-      opened?.roomId === roomId ? opened.count : 0,
+      topicKey ? (topicUnread ?? 0) : (opened?.roomId === roomId ? opened.count : 0),
       user.id,
     );
     const first = messages.find((item) => item.id === id);
@@ -129,9 +144,9 @@ export function useChatRoom({
   const unreadFromId = unreadRef.current.seq === openSeq ? unreadAnchorId(messages, unreadRef.current) : null;
   const unreadScrolledRef = useRef('');
   const readsQuery = useQuery({
-    queryKey: queryKeys.reads(roomId),
-    queryFn: () => api.reads(roomId),
-    enabled: Boolean(roomId),
+    queryKey: queryKeys.reads(roomId, topicKey),
+    queryFn: () => api.reads(roomId, topicKey),
+    enabled,
     // Đã nhận/đã xem tới qua socket `room.reads`, mà socket chỉ ở trong phòng đang mở:
     // mở lại phòng cũ thì tải mới vì lúc vắng mặt đã lỡ sự kiện
     staleTime: 0,
@@ -142,17 +157,21 @@ export function useChatRoom({
     enabled: Boolean(roomId),
   });
   const pinsQuery = useQuery({
-    queryKey: queryKeys.pins(roomId),
-    queryFn: () => api.pins(roomId),
-    enabled: Boolean(roomId),
+    queryKey: queryKeys.pins(roomId, topicKey),
+    queryFn: () => api.pins(roomId, topicKey),
+    enabled,
   });
   const reads = readsQuery.data ?? EMPTY_READS;
   const members = membersQuery.data ?? EMPTY_MEMBERS;
   const membersLoaded = membersQuery.status !== 'pending';
   const pins = pinsQuery.data ?? EMPTY_PINS;
-  const setReads = useRoomCacheSetter<RoomRead>(queryKeys.reads, roomIdRef);
   const setMembers = useRoomCacheSetter<RoomMember>(queryKeys.members, roomIdRef);
-  const setPins = useRoomCacheSetter<ChatMessage>(queryKeys.pins, roomIdRef);
+  const setPins: Dispatch<SetStateAction<ChatMessage[]>> = useCallback((action) => {
+    if (!enabled) return;
+    queryClient.setQueryData<ChatMessage[]>(queryKeys.pins(roomId, topicKey), (old) =>
+      typeof action === 'function' ? action(old ?? []) : action,
+    );
+  }, [enabled, queryClient, roomId, topicKey]);
   const [online, setOnline] = useState<PresenceUser[]>([]);
   const [pending, setPending] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -168,7 +187,8 @@ export function useChatRoom({
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   const lastMessageIdRef = useRef<string>('');
   const lastRoomIdRef = useRef<string>('');
-  const pendingJumpRef = useRef<{ id: string; createdAt?: string } | null>(null);
+  const pendingJumpRef = useRef<{ threadKey: string; id: string; createdAt?: string } | null>(null);
+  const openRequestRef = useRef(0);
   // Tăng khi cần nhảy tới tin trong phòng đang mở, để effect nhảy chạy lại sau khi khung tin đã vẽ
   const [jumpTick, setJumpTick] = useState(0);
   const lastReadSentRef = useRef('');
@@ -181,12 +201,12 @@ export function useChatRoom({
   const markMessageRead = useCallback(
     (message?: ChatMessage, targetRoomId?: string) => {
       const rid = targetRoomId || roomIdRef.current;
-      if (!rid) {
+      if (!rid || !enabled || rid !== roomId || threadRef.current !== threadKey) {
         return;
       }
       // Tin tạm chưa có id thật thì BE không biết, lấy tin thật mới nhất
       const latest = message ?? lastConfirmed(messagesRef.current);
-      if (!latest || isTemp(latest)) {
+      if (!latest || isTemp(latest) || (topicKey && topicKeyOf(latest.topicId) !== topicKey)) {
         return;
       }
       const key = `${rid}:${latest.id}`;
@@ -197,39 +217,42 @@ export function useChatRoom({
       void api
         .markRead(rid, latest.id)
         .then((readsRes) => {
-          if (roomIdRef.current === rid) {
-            setReads(readsRes);
+          queryClient.setQueryData(queryKeys.reads(rid, topicKey), readsRes);
+          if (isForum) {
+            void refreshTopicRoom(queryClient, rid, setRooms);
+            return;
           }
           setRooms((current) =>
             current.map((r) => (r.id === rid ? { ...r, unreadCount: 0, mentioned: false } : r)),
           );
         })
         .catch(() => {
-          lastReadSentRef.current = '';
+          if (lastReadSentRef.current === key) lastReadSentRef.current = '';
         });
     },
-    [roomIdRef, setReads, setRooms],
+    [roomIdRef, setRooms, queryClient, enabled, roomId, topicKey, threadKey, isForum],
   );
 
   // Đổi phòng: rời phòng cũ thì cắt cache còn một trang (lần mở sau chỉ tải lại một trang)
-  const prevRoomRef = useRef(roomId);
+  const prevRoomRef = useRef({ roomId, topicKey });
   useEffect(() => {
     const prev = prevRoomRef.current;
-    prevRoomRef.current = roomId;
-    if (prev && prev !== roomId) {
-      updateMessages(queryClient, prev, (cache) => trimMessages(cache));
+    prevRoomRef.current = { roomId, topicKey };
+    if (prev.roomId && (prev.roomId !== roomId || prev.topicKey !== topicKey)) {
+      updateMessages(queryClient, prev.roomId, (cache) => trimMessages(cache), prev.topicKey);
+      if (pendingJumpRef.current?.threadKey !== threadKey) pendingJumpRef.current = null;
     }
     setPending(false);
-    setOnline([]);
+    if (prev.roomId !== roomId) setOnline([]);
     setLoadingOlder(false);
-  }, [roomId]);
+  }, [roomId, topicKey]);
 
   // Lần mở đầu (chưa có cache) tải hỏng; có cache thì giữ cache, lỗi tải nền bỏ qua
   useEffect(() => {
-    if (roomId && messagesQuery.isError && !messagesQuery.data) {
+    if (enabled && messagesQuery.isError && !messagesQuery.data) {
       setError('Không tải được tin nhắn.');
     }
-  }, [roomId, messagesQuery.isError, messagesQuery.data, setError]);
+  }, [enabled, messagesQuery.isError, messagesQuery.data, setError]);
 
   // Có tin (từ cache hay vừa tải) và mỗi khi tin thật mới nhất đổi: đang xem thì báo đã đọc
   const latestConfirmedId = lastConfirmed(messages)?.id ?? '';
@@ -238,13 +261,14 @@ export function useChatRoom({
       return;
     }
     if (!latestConfirmedId) {
+      if (isForum) return;
       setRooms((current) =>
         current.map((r) => (r.id === roomId ? { ...r, unreadCount: 0, mentioned: false } : r)),
       );
     } else if (isViewingChat()) {
       markMessageRead(undefined, roomId);
     }
-  }, [roomId, messagesLoaded, latestConfirmedId]);
+  }, [threadKey, messagesLoaded, latestConfirmedId]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -258,7 +282,7 @@ export function useChatRoom({
     }
     const latest = messages[messages.length - 1];
     const latestId = latest?.id ?? '';
-    const roomChanged = lastRoomIdRef.current !== roomId;
+    const roomChanged = lastRoomIdRef.current !== threadKey;
     const latestChanged = lastMessageIdRef.current !== latestId;
     // Sang Docs, Công việc… rồi quay lại Tin nhắn: khung tin mount mới với scrollTop = 0
     const remounted = scrolledListRef.current !== el;
@@ -281,23 +305,23 @@ export function useChatRoom({
     } else if (roomChanged || latestChanged || pending || remounted || reopened) {
       // Mở phòng có tin chưa đọc: đưa vạch lên đầu khung (một lần), sau đó tin mới vẫn cuộn xuống cuối
       const divider =
-        unreadFromId && unreadScrolledRef.current !== roomId
+        unreadFromId && unreadScrolledRef.current !== threadKey
           ? el.querySelector<HTMLElement>('.unread-divider')
           : null;
       if (divider) {
         divider.scrollIntoView({ block: 'start' });
-        unreadScrolledRef.current = roomId;
+        unreadScrolledRef.current = threadKey;
         stickBottomRef.current = false;
       } else {
         el.scrollTop = el.scrollHeight;
         stickBottomRef.current = true;
       }
       setAwayFromLatest(el.scrollHeight - el.scrollTop - el.clientHeight >= CHAT_STICK_BOTTOM_PX);
-      lastRoomIdRef.current = roomId;
+      lastRoomIdRef.current = threadKey;
       lastMessageIdRef.current = latestId;
       scrolledListRef.current = el;
     }
-  }, [messages, pending, roomId, unreadFromId, workspace, paneOpen, user.id]);
+  }, [messages, pending, threadKey, unreadFromId, workspace, paneOpen, user.id]);
 
   // Ảnh chưa tải thì chưa có chiều cao: cuộn xuống cuối xong, ảnh hiện ra lại đẩy đáy đi mất.
   // Gắn lại mỗi lần đổi màn vì quay về Tin nhắn là một khung tin mới.
@@ -322,19 +346,19 @@ export function useChatRoom({
       el.removeEventListener('scroll', onScroll);
       el.removeEventListener('load', onLoad, true);
     };
-  }, [workspace]);
+  }, [workspace, enabled, threadKey]);
 
   // Nhảy tới tin chờ sẵn (mở từ Công việc, Docs…) chỉ khi tin của phòng đã vẽ và khung tin đã mount.
   // Gọi ngay hoặc trong requestAnimationFrame thì có lúc chạy trước khi React vẽ, báo nhầm "Không tìm thấy tin nhắn".
   // Đặt sau effect cuộn xuống cuối ở trên để vị trí tin không bị ghi đè.
   useEffect(() => {
     const target = pendingJumpRef.current;
-    if (!target || !messagesLoaded || !listRef.current) {
+    if (!target || target.threadKey !== threadKey || !messagesLoaded || !listRef.current) {
       return;
     }
     pendingJumpRef.current = null;
     void jumpToMessage(target.id, target.createdAt);
-  }, [messagesLoaded, roomId, jumpTick]);
+  }, [messagesLoaded, threadKey, jumpTick, workspace, paneOpen]);
 
   useEffect(() => {
     function markReadWhenViewing() {
@@ -373,11 +397,11 @@ export function useChatRoom({
     setLoadingOlder(true);
     const prevScrollHeight = el.scrollHeight;
     try {
-      const page = await api.messages(startRoom, pageMeta.nextCursor);
-      if (roomIdRef.current !== startRoom) {
+      const page = await api.messages(startRoom, pageMeta.nextCursor, topicKey);
+      if (threadRef.current !== threadKey || roomIdRef.current !== startRoom) {
         return;
       }
-      updateMessages(queryClient, startRoom, (cache) => prependOlder(cache, page.data, page.meta));
+      updateMessages(queryClient, startRoom, (cache) => prependOlder(cache, page.data, page.meta), topicKey);
       requestAnimationFrame(() => {
         if (el) {
           el.scrollTop += el.scrollHeight - prevScrollHeight;
@@ -386,7 +410,7 @@ export function useChatRoom({
     } catch {
       // ignore loading errors
     } finally {
-      if (roomIdRef.current === startRoom) {
+      if (threadRef.current === threadKey) {
         setLoadingOlder(false);
       }
     }
@@ -405,7 +429,7 @@ export function useChatRoom({
       return;
     }
     const startRoom = roomIdRef.current;
-    let meta = getMessages(queryClient, startRoom)?.meta ?? EMPTY_META;
+    let meta = getMessages(queryClient, startRoom, topicKey)?.meta ?? EMPTY_META;
     const older: ChatMessage[] = [];
     let found = false;
     let pages = 0;
@@ -416,8 +440,8 @@ export function useChatRoom({
         if (createdAt && new Date(meta.nextCursor) <= new Date(createdAt)) {
           break;
         }
-        const page = await api.messages(startRoom, meta.nextCursor);
-        if (roomIdRef.current !== startRoom) {
+        const page = await api.messages(startRoom, meta.nextCursor, topicKey);
+        if (threadRef.current !== threadKey || roomIdRef.current !== startRoom) {
           return;
         }
         older.unshift(...page.data);
@@ -430,13 +454,13 @@ export function useChatRoom({
       return;
     } finally {
       hide();
-      if (roomIdRef.current === startRoom) {
+      if (threadRef.current === threadKey) {
         setLoadingOlder(false);
       }
     }
     if (pages > 0) {
       const reached = meta;
-      updateMessages(queryClient, startRoom, (cache) => prependOlder(cache, older, reached));
+      updateMessages(queryClient, startRoom, (cache) => prependOlder(cache, older, reached), topicKey);
     }
     if (found) {
       requestAnimationFrame(() => {
@@ -452,25 +476,56 @@ export function useChatRoom({
     }
   }
 
-  function openMessage(targetRoomId: string, messageId: string, createdAt?: string) {
-    pendingJumpRef.current = { id: messageId, createdAt };
-    onRoomOpened?.(targetRoomId);
-    if (roomId !== targetRoomId) {
+  async function openMessage(targetRoomId: string, messageId: string, createdAt?: string, messageTopicId?: string | null) {
+    const request = ++openRequestRef.current;
+    const superseded = () => openRequestRef.current !== request || threadRef.current !== threadKey;
+    try {
+      const target = await findRoom(targetRoomId);
+      if (superseded()) return;
+      let nextTopicKey: string | undefined;
+      if (target.isForum) {
+        let nextTopicId = messageTopicId;
+        if (nextTopicId === undefined) {
+          const existing = queryClient.getQueriesData<NonNullable<ReturnType<typeof getMessages>>>({
+            queryKey: queryKeys.messages(targetRoomId),
+          }).flatMap(([, cache]) => cache?.items ?? []).find((item) => item.id === messageId);
+          if (existing) nextTopicId = existing.topicId ?? null;
+          let cursor: string | undefined;
+          for (let index = 0; nextTopicId === undefined && index < MAX_JUMP_PAGES; index += 1) {
+            const page = await api.messages(targetRoomId, cursor);
+            if (superseded()) return;
+            const found = page.data.find((item) => item.id === messageId);
+            if (found) nextTopicId = found.topicId ?? null;
+            const next = page.meta.nextCursor;
+            if (!next || (createdAt && Date.parse(next) < Date.parse(createdAt))) break;
+            cursor = next;
+          }
+          if (nextTopicId === undefined) {
+            antMessage.info('Không tìm thấy tin nhắn trong các chủ đề của nhóm.');
+            return;
+          }
+        }
+        nextTopicKey = topicKeyOf(nextTopicId);
+        onTopicOpened(targetRoomId, nextTopicKey);
+      }
+      pendingJumpRef.current = { threadKey: threadKeyOf(targetRoomId, nextTopicKey), id: messageId, createdAt };
+      setRooms((current) => current.some((item) => item.id === target.id) ? current : upsertRoom(current, target));
+      onRoomOpened?.(targetRoomId);
       setRoomId(targetRoomId);
-    } else {
-      // Cùng phòng nhưng có thể đang ở màn khác (Docs, Công việc): chờ khung tin mount rồi mới nhảy
       setJumpTick((tick) => tick + 1);
+    } catch {
+      if (!superseded()) antMessage.error('Không mở được tin nhắn.');
     }
   }
 
   function appendMessage(message: ChatMessage) {
     // Chèn vào cache đúng phòng của tin, không phải phòng đang mở
+    const targetTopic = message.roomId === roomId && isForum ? topicKeyOf(message.topicId) : undefined;
     updateMessages(queryClient, message.roomId || roomIdRef.current, (cache) =>
-      receiveMessage(cache, message),
-    );
+      receiveMessage(cache, message), targetTopic);
     setRooms((current) => {
       const target = current.find((r) => r.id === (message.roomId || roomIdRef.current));
-      if (!target) {
+      if (!target || target.isForum) {
         return current;
       }
       const updated: Room = {
@@ -490,7 +545,7 @@ export function useChatRoom({
     }
     setRooms((current) => {
       const target = current.find((r) => r.id === sent.roomId);
-      if (!target) {
+      if (!target || target.isForum) {
         return current;
       }
       return upsertRoom(current, {
@@ -507,7 +562,6 @@ export function useChatRoom({
     setMessages,
     unreadFromId,
     reads,
-    setReads,
     members,
     setMembers,
     membersLoaded,

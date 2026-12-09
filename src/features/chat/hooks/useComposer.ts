@@ -35,12 +35,14 @@ const DRAFT_SAVE_MS = 300;
 
 export function useComposer({
   roomId,
+  threadKey = roomId,
   messages,
   send,
   setMessages,
   setError,
 }: {
   roomId: string;
+  threadKey?: string;
   messages: ChatMessage[];
   /** Gửi một tin hiện ngay (useSendMessage). */
   send: (input: SendInput) => void;
@@ -116,7 +118,7 @@ export function useComposer({
   // Hết sửa tin thì trả lại nháp của phòng, không để nội dung sửa ghi đè nháp.
   function restoreDraft() {
     editingRef.current = null;
-    setDraft(draftsRef.current[roomId] ?? '');
+    setDraft(draftsRef.current[threadKey] ?? '');
   }
   pendingImagesRef.current = pendingImages;
   editingRef.current = editing;
@@ -128,9 +130,9 @@ export function useComposer({
     }
     flushDraft();
     editingRef.current = null;
-    draftRoomRef.current = roomId;
-    reset({ text: draftsRef.current[roomId] ?? '' });
-  }, [roomId]);
+    draftRoomRef.current = threadKey;
+    reset({ text: draftsRef.current[threadKey] ?? '' });
+  }, [threadKey]);
 
   useEffect(() => {
     if (!roomId) {
@@ -145,7 +147,7 @@ export function useComposer({
     setExpiresInSec(null);
     setViewOnce(false);
     setDrafts(draftsRef.current);
-  }, [roomId]);
+  }, [threadKey]);
 
   useEffect(() => {
     return () => revokePending(pendingImagesRef.current);

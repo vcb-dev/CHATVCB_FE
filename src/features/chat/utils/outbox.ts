@@ -12,6 +12,7 @@ import type { ChatMessage, PendingImage, RichPayload } from '@/types';
 /** Một tin cần gửi; ảnh: 1 tấm là tin ảnh, từ 2 tấm là album. */
 export type SendInput = {
   content: string;
+  topicId?: string;
   replyTo?: ChatMessage | null;
   rich?: RichPayload;
   images?: PendingImage[];

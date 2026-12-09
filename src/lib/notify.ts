@@ -168,6 +168,7 @@ export function notifyIncoming(input: {
   mentioned?: boolean;
   tag: string;
   roomId?: string;
+  topicId?: string | null;
   onOpen?: () => void;
 }) {
   if (!notifyEnabled()) {
@@ -191,6 +192,7 @@ export function notifyIncoming(input: {
       body: body.slice(0, 240),
       mentioned: Boolean(input.mentioned),
       roomId: input.roomId,
+      topicId: input.topicId,
     });
     return;
   }
@@ -212,7 +214,7 @@ export function notifyIncoming(input: {
       body: subtitle ? `${subtitle}\n${body}`.slice(0, 240) : body.slice(0, 240),
       tag: `chatvcb-${input.tag}`,
       silent: false,
-      data: { roomId: input.roomId ?? null },
+      data: { roomId: input.roomId ?? null, topicId: input.topicId },
     },
     input.onOpen,
   );

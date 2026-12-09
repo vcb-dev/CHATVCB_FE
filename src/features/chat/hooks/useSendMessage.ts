@@ -3,6 +3,7 @@ import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'reac
 import { uploadChatFile } from '@/api/chatFileUpload';
 import { uploadChatImage } from '@/api/chatImageUpload';
 import { api } from '@/api/client';
+import { TOPIC_GENERAL_KEY, topicKeyOf } from '@/lib/topicConstants';
 import type { ChatMessage, Room, User } from '@/types';
 import { buildTempMessage, markTempFailed, removeTemp, upsertTemp } from '../utils/messageCache';
 import {
@@ -19,7 +20,7 @@ import { SEND_TIMEOUT_MS, sendErrorText, shouldRetrySend } from '../utils/sendPo
 
 export type { SendInput } from '../utils/outbox';
 
-type SendVars = { clientId: string; roomId: string; input: SendInput; temp: ChatMessage };
+type SendVars = { clientId: string; roomId: string; topicKey?: string; input: SendInput; temp: ChatMessage };
 
 function newClientId() {
   // randomUUID chỉ có trong secure context (mở Vite qua IP LAN thì không có)
@@ -74,7 +75,7 @@ async function deliver({ clientId, roomId, input }: SendVars): Promise<ChatMessa
     input.rich,
     clientId,
     AbortSignal.timeout(SEND_TIMEOUT_MS),
-    { expiresInSec: input.expiresInSec, viewOnce: input.viewOnce },
+    { expiresInSec: input.expiresInSec, viewOnce: input.viewOnce, topicId: input.topicId },
   );
 }
 
@@ -87,11 +88,13 @@ async function deliver({ clientId, roomId, input }: SendVars): Promise<ChatMessa
 export function useSendMessage({
   user,
   roomId,
+  topicKey,
   setRooms,
   markMessageRead,
 }: {
   user: User;
   roomId: string;
+  topicKey?: string;
   setRooms: Dispatch<SetStateAction<Room[]>>;
   markMessageRead: (message?: ChatMessage, targetRoomId?: string) => void;
 }) {
@@ -105,7 +108,7 @@ export function useSendMessage({
     (message: ChatMessage) => {
       setRooms((current) => {
         const target = current.find((r) => r.id === message.roomId);
-        if (!target) {
+        if (!target || target.isForum) {
           return current;
         }
         return upsertRoom(current, {
@@ -123,7 +126,7 @@ export function useSendMessage({
     mutationFn: deliver,
     retry: shouldRetrySend,
     onMutate: (vars: SendVars) => {
-      updateMessages(queryClient, vars.roomId, (cache) => upsertTemp(cache, vars.temp));
+      updateMessages(queryClient, vars.roomId, (cache) => upsertTemp(cache, vars.temp), vars.topicKey);
       setFailed(vars.clientId, null);
       showInRoomList(vars.temp);
     },
@@ -139,7 +142,7 @@ export function useSendMessage({
         return;
       }
       const reason = sendErrorText(err);
-      updateMessages(queryClient, vars.roomId, (cache) => markTempFailed(cache, vars.clientId, reason));
+      updateMessages(queryClient, vars.roomId, (cache) => markTempFailed(cache, vars.clientId, reason), vars.topicKey);
       setFailed(vars.clientId, reason);
     },
     onSettled: (_data, _err, vars) => {
@@ -154,6 +157,8 @@ export function useSendMessage({
         return;
       }
       const clientId = newClientId();
+      const topicId = topicKey === TOPIC_GENERAL_KEY ? undefined : topicKey;
+      const payload = { ...input, topicId };
       const blobs: string[] = [];
       const images = input.images ?? [];
       for (const image of images) {
@@ -176,6 +181,7 @@ export function useSendMessage({
       const temp = buildTempMessage({
         clientId,
         roomId,
+        topicId,
         user,
         content: input.content,
         replyTo: input.replyTo,
@@ -192,20 +198,26 @@ export function useSendMessage({
           : undefined,
       });
       tempBlobs.set(clientId, blobs);
-      putEntry({ clientId, roomId, input, temp, uploads: { uploaded: [] }, failed: false });
-      mutate({ clientId, roomId, input, temp });
+      putEntry({ clientId, roomId, input: payload, temp, uploads: { uploaded: [] }, failed: false });
+      mutate({ clientId, roomId, topicKey, input: payload, temp });
     },
-    [mutate, roomId, user],
+    [mutate, roomId, topicKey, user],
   );
 
   const retry = useCallback(
     (message: ChatMessage) => {
       const entry = message.clientId ? getEntry(message.clientId) : undefined;
       if (entry) {
-        mutate({ clientId: entry.clientId, roomId: entry.roomId, input: entry.input, temp: entry.temp });
+        mutate({
+          clientId: entry.clientId,
+          roomId: entry.roomId,
+          topicKey: topicKey ? topicKeyOf(entry.input.topicId) : undefined,
+          input: entry.input,
+          temp: entry.temp,
+        });
       }
     },
-    [mutate],
+    [mutate, topicKey],
   );
 
   const discard = useCallback(
@@ -215,6 +227,7 @@ export function useSendMessage({
         return;
       }
       updateMessages(queryClient, message.roomId, (cache) => removeTemp(cache, clientId));
+      updateMessages(queryClient, message.roomId, (cache) => removeTemp(cache, clientId), topicKeyOf(message.topicId));
       releaseBlobs(clientId);
       dropEntry(clientId);
     },

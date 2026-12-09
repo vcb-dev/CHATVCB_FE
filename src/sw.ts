@@ -4,6 +4,7 @@
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import type { PushCallAction, PushPayload } from './lib/pushPayload';
+import { TOPIC_GENERAL_KEY, TOPIC_PARAM } from './lib/topicConstants';
 import {
   ANSWER_CALL_MESSAGE,
   ANSWER_CALL_PARAM,
@@ -32,7 +33,7 @@ type FullNotificationOptions = NotificationOptions & {
   actions?: { action: string; title: string }[];
 };
 
-type NotificationData = { roomId?: string | null; call?: PushCallAction | null } | null;
+type NotificationData = { roomId?: string | null; topicId?: string | null; call?: PushCallAction | null } | null;
 
 // Chỉ vỏ app (JS/CSS/HTML/font/icon); dữ liệu luôn lấy từ mạng
 precacheAndRoute(self.__WB_MANIFEST);
@@ -77,7 +78,7 @@ self.addEventListener('push', (event) => {
     icon: PUSH_ICON,
     badge: PUSH_BADGE,
     requireInteraction: Boolean(data.requireInteraction),
-    data: { roomId: data.roomId ?? null, call: data.call ?? null } satisfies NotificationData,
+    data: { roomId: data.roomId ?? null, topicId: data.topicId, call: data.call ?? null } satisfies NotificationData,
     actions: data.call
       ? [
           { action: CALL_ANSWER_ACTION, title: 'Nghe' },
@@ -113,6 +114,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data as NotificationData;
   const roomId = data?.roomId ?? '';
+  const topicId = data?.topicId;
   const call = data?.call ?? null;
   if (call && event.action === CALL_DECLINE_ACTION) {
     event.waitUntil(declineCall(call));
@@ -126,7 +128,7 @@ self.addEventListener('notificationclick', (event) => {
       if (open) {
         await open.focus();
         if (roomId) {
-          open.postMessage({ type: OPEN_ROOM_MESSAGE, roomId });
+          open.postMessage({ type: OPEN_ROOM_MESSAGE, roomId, topicId });
         }
         if (answerId) {
           open.postMessage({ type: ANSWER_CALL_MESSAGE, callId: answerId });
@@ -138,6 +140,7 @@ self.addEventListener('notificationclick', (event) => {
       const params = new URLSearchParams();
       if (roomId) {
         params.set('room', roomId);
+        if (topicId !== undefined) params.set(TOPIC_PARAM, topicId ?? TOPIC_GENERAL_KEY);
       }
       if (answerId) {
         params.set(ANSWER_CALL_PARAM, answerId);

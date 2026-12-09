@@ -29,6 +29,7 @@ const EMPTY_POLL: PollFormValues = {
 export function PollCreateModal(props: {
   open: boolean;
   roomId: string;
+  topicId?: string;
   onClose: () => void;
   onCreated: (m: ChatMessage) => void;
 }) {
@@ -57,6 +58,7 @@ export function PollCreateModal(props: {
     try {
       const msg = await api.createPoll(props.roomId, {
         question: values.question.trim(),
+        topicId: props.topicId,
         options: values.options.map((o) => o.text.trim()).filter(Boolean),
         multiple: values.multiple,
         allowAddOptions: values.allowAddOptions,

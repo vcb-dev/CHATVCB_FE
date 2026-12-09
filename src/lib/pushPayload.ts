@@ -16,6 +16,7 @@ export type PushPayload = {
   /** Cùng tag thì thông báo mới thay thông báo cũ: `room-<roomId>` cho tin nhắn, `call-<callId>` cho cuộc gọi */
   tag?: string;
   roomId?: string;
+  topicId?: string;
   /** Cuộc gọi đến: giữ thông báo tới khi người dùng bấm/vuốt */
   requireInteraction?: boolean;
   /** Thay thông báo cũ mà không kêu/rung (vd "Đã nghe máy" thay "Đang gọi…") */

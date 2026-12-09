@@ -50,6 +50,7 @@ export function Composer(props: {
   online: PresenceUser[];
   disabled: boolean;
   locked?: boolean;
+  topicClosed?: boolean;
   error: string;
   /** Chữ đang gõ (useComposer): gõ phím chỉ vẽ lại ô soạn tin, không vẽ lại cả ChatPage. */
   form: UseFormReturn<ComposerForm>;
@@ -314,7 +315,7 @@ export function Composer(props: {
           <>
             {toolsMenu}
             <div className="composer-locked">
-              Chỉ trưởng nhóm và phó nhóm được gửi tin trong nhóm này.
+              {props.topicClosed ? 'Chủ đề đã đóng.' : 'Chỉ trưởng nhóm và phó nhóm được gửi tin trong nhóm này.'}
             </div>
           </>
         ) : props.blockedByMe ? (

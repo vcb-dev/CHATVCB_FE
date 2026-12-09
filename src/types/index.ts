@@ -24,6 +24,7 @@ export type GroupSettings = {
   adminOnlyPin: boolean;
   adminOnlyTask: boolean;
   joinApproval: boolean;
+  isForum: boolean;
 };
 
 export type Room = {
@@ -55,6 +56,7 @@ export type Room = {
   lastMessageId?: string | null;
   labelId?: string | null;
   isCloud?: boolean;
+  isForum?: boolean;
   canLeave?: boolean;
   slug?: string;
   team?: string;
@@ -63,6 +65,25 @@ export type Room = {
   canManage?: boolean;
   settings?: GroupSettings;
 };
+
+export type RoomTopicSummary = {
+  id: string;
+  title: string;
+  iconEmoji: string;
+  closedAt: string | null;
+  createdById: string | null;
+  createdAt: string;
+};
+
+export type RoomTopic = Omit<RoomTopicSummary, 'id'> & {
+  id: string | null;
+  lastMessageAt: string | null;
+  lastMessagePreview: string;
+  unreadCount: number;
+  mentioned: boolean;
+};
+
+export type RoomTopicEvent = { roomId: string; topic: RoomTopicSummary };
 
 export type ConversationLabel = {
   id: string;
@@ -286,6 +307,7 @@ export type ChatPoll = {
 export type ChatMessage = {
   id: string;
   roomId: string;
+  topicId?: string | null;
   userId: string | null;
   authorName: string;
   authorAvatarUrl?: string;
@@ -497,6 +519,7 @@ export type RoomRead = {
 
 export type RoomMessageSearch = {
   q?: string;
+  topicId?: string;
   senderId?: string;
   from?: string;
   to?: string;
@@ -524,8 +547,11 @@ export type LinkPreview = {
 /** Payload socket `room.reads` (BE emit `{ roomId, reads }`, khác HTTP trả mảng). */
 export type RoomReadsEvent = {
   roomId: string;
+  topicId?: string | null;
   reads: RoomRead[];
 };
+
+export type RoomReadEvent = { roomId: string; topicId?: string | null };
 
 export type AgentPendingEvent = {
   roomId: string;
@@ -534,6 +560,7 @@ export type AgentPendingEvent = {
 
 export type TypingEvent = {
   roomId: string;
+  topicId?: string | null;
   userId: string;
   name: string;
   typing: boolean;
@@ -1046,6 +1073,7 @@ export type ReportToday = {
 export type ReportTemplateView = {
   id: string;
   roomId: string;
+  topicId: string | null;
   creatorId: string | null;
   title: string;
   fields: ReportField[];
@@ -1068,6 +1096,7 @@ export type ReportTemplateView = {
 
 export type ReportTemplateInput = {
   title: string;
+  topicId?: string | null;
   fields: ReportField[];
   period?: ReportPeriod;
   weekdays: number[];

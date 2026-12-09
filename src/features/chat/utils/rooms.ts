@@ -148,7 +148,7 @@ export function mergeRooms(
     combinedNext = [...next, ...olderRooms];
   }
   const nextList = sortRooms(combinedNext).map((r) =>
-    viewing && r.id === currentId ? { ...r, unreadCount: 0 } : r,
+    viewing && r.id === currentId && !r.isForum ? { ...r, unreadCount: 0 } : r,
   );
   const currentInPrev = prev.find((r) => r.id === currentId);
   if (

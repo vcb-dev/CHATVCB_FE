@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { restoreTitle } from '@/lib/notify';
 import { syncPushSubscription } from '@/lib/push';
-import { OPEN_ROOM_MESSAGE } from '@/lib/pwaConstants';
+import { OPEN_ROOM_MESSAGE, OPEN_SPACE_ISSUE_MESSAGE } from '@/lib/pwaConstants';
+import type { SpaceTarget } from '@/features/spaces/types';
 import { resetTab, setTabUnread } from '@/lib/tabBadge';
 import { TOPIC_PARAM } from '@/lib/topicConstants';
 
@@ -25,6 +26,8 @@ function takeRoomParam() {
 
 export function useChatNotifications(options: {
   onOpenRoom: (roomId: string, topicId?: string | null) => void;
+  /** Spaces assignment notification clicked while the app is open */
+  onOpenSpaceIssue: (target: SpaceTarget) => void;
   /** Số cuộc trò chuyện chưa đọc hiện trên tab trình duyệt / Dock */
   unread: number;
   /** Danh sách phòng đã tải: phòng mở từ `?room=` phải có trong danh sách mới mở được */
@@ -32,6 +35,8 @@ export function useChatNotifications(options: {
 }) {
   const onOpenRef = useRef(options.onOpenRoom);
   onOpenRef.current = options.onOpenRoom;
+  const onOpenSpaceRef = useRef(options.onOpenSpaceIssue);
+  onOpenSpaceRef.current = options.onOpenSpaceIssue;
   const [pending, setPending] = useState<ReturnType<typeof takeRoomParam>>(null);
 
   useEffect(() => {
@@ -47,9 +52,14 @@ export function useChatNotifications(options: {
     };
     // Bấm thông báo (push hoặc thông báo qua SW) lúc app đang mở
     const onSwMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; roomId?: string; topicId?: string | null } | null;
+      const data = event.data as
+        | { type?: string; roomId?: string; topicId?: string | null; spaceId?: string; issueId?: string }
+        | null;
       if (data?.type === OPEN_ROOM_MESSAGE && data.roomId) {
         onOpenRef.current(data.roomId, data.topicId);
+      }
+      if (data?.type === OPEN_SPACE_ISSUE_MESSAGE && data.spaceId) {
+        onOpenSpaceRef.current({ spaceId: data.spaceId, issueId: data.issueId });
       }
     };
     document.addEventListener('visibilitychange', onVisible);

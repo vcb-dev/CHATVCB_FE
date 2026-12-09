@@ -10,6 +10,19 @@ import type {
   UserManagerLink,
 } from "@/features/user-managers/types";
 import type {
+  SpaceColumn,
+  SpaceDepartment,
+  SpaceDetail,
+  SpaceInput,
+  SpaceIssue,
+  SpaceIssueInput,
+  SpaceIssuePatch,
+  SpaceKind,
+  SpaceMoveInput,
+  SpaceRole,
+  SpaceSummary,
+} from "@/features/spaces/types";
+import type {
   BlockedUser,
   ChatDocPage,
   ChatDocQuery,
@@ -1592,5 +1605,85 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ hrmIds }),
     });
+  },
+
+  spaces() {
+    return request<SpaceSummary[]>("/spaces");
+  },
+  createSpace(input: SpaceInput) {
+    return request<SpaceSummary>("/spaces", { method: "POST", body: JSON.stringify(input) });
+  },
+  space(spaceId: string) {
+    return request<SpaceDetail>(`/spaces/${spaceId}`);
+  },
+  updateSpace(spaceId: string, patch: { name?: string; kind?: SpaceKind }) {
+    return request<SpaceDetail>(`/spaces/${spaceId}`, { method: "PATCH", body: JSON.stringify(patch) });
+  },
+  deleteSpace(spaceId: string) {
+    return request<void>(`/spaces/${spaceId}`, { method: "DELETE" });
+  },
+  spaceDepartments() {
+    return request<SpaceDepartment[]>("/spaces/departments");
+  },
+  addSpaceMembers(spaceId: string, input: { userIds?: string[]; departmentId?: string }) {
+    return request<{ added: number }>(`/spaces/${spaceId}/members`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  updateSpaceMember(spaceId: string, userId: string, role: SpaceRole) {
+    return request<void>(`/spaces/${spaceId}/members/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    });
+  },
+  /** Removes a member, or leaves the space when `userId` is the current user. */
+  removeSpaceMember(spaceId: string, userId: string) {
+    return request<void>(`/spaces/${spaceId}/members/${userId}`, { method: "DELETE" });
+  },
+  createSpaceColumn(spaceId: string, name: string) {
+    return request<SpaceColumn>(`/spaces/${spaceId}/columns`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+  },
+  updateSpaceColumn(spaceId: string, columnId: string, patch: { name?: string; isDone?: true }) {
+    return request<SpaceColumn>(`/spaces/${spaceId}/columns/${columnId}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+  },
+  reorderSpaceColumns(spaceId: string, columnIds: string[]) {
+    return request<void>(`/spaces/${spaceId}/columns/order`, {
+      method: "PUT",
+      body: JSON.stringify({ columnIds }),
+    });
+  },
+  deleteSpaceColumn(spaceId: string, columnId: string) {
+    return request<void>(`/spaces/${spaceId}/columns/${columnId}`, { method: "DELETE" });
+  },
+  spaceIssues(spaceId: string) {
+    return request<SpaceIssue[]>(`/spaces/${spaceId}/issues`);
+  },
+  createSpaceIssue(spaceId: string, input: SpaceIssueInput) {
+    return request<SpaceIssue>(`/spaces/${spaceId}/issues`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  updateSpaceIssue(spaceId: string, issueId: string, patch: SpaceIssuePatch) {
+    return request<SpaceIssue>(`/spaces/${spaceId}/issues/${issueId}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+  },
+  moveSpaceIssue(spaceId: string, issueId: string, input: SpaceMoveInput) {
+    return request<SpaceIssue>(`/spaces/${spaceId}/issues/${issueId}/move`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  deleteSpaceIssue(spaceId: string, issueId: string) {
+    return request<void>(`/spaces/${spaceId}/issues/${issueId}`, { method: "DELETE" });
   },
 };

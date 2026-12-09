@@ -27,6 +27,8 @@ import { ProfileDrawer } from '@/features/profile/ProfileDrawer';
 import { SendCardModal } from '@/features/profile/SendCardModal';
 import { UserProfileModal } from '@/features/profile/UserProfileModal';
 import type { CallMode, ChatMessage, Room, Task, TaskPreset, User } from '@/types';
+import type { SpaceTarget } from '@/features/spaces/types';
+import { takeSpaceParams } from '@/features/spaces/utils/spaceParams';
 import { CallOverlay } from './components/CallOverlay';
 import { ChatHeader } from './components/ChatHeader';
 import { ChatSidebar } from './components/ChatSidebar';
@@ -144,6 +146,9 @@ const NewsPage = withLazy(() =>
 const TasksPage = withLazy(() =>
   import('@/features/tasks/TasksPage').then((m) => ({ default: m.TasksPage })),
 );
+const SpacesPage = withLazy(() =>
+  import('@/features/spaces/SpacesPage').then((m) => ({ default: m.SpacesPage })),
+);
 
 export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   const narrow = useMediaQuery('(max-width: 1100px)');
@@ -216,6 +221,10 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   /** Đang mở hộp "Cuộc trò chuyện mới" ở tab nào; null là đóng. */
   const [newChat, setNewChat] = useState<'direct' | 'group' | null>(null);
   const [assigning, setAssigning] = useState<TaskPreset | null>(null);
+  // Space/issue to open in the Spaces workspace (toast, push notification, ?space=&issue=)
+  // Read in the initializer: useWorkspace's mount effect clears the query string
+  const [spaceTarget, setSpaceTarget] = useState<SpaceTarget | null>(takeSpaceParams);
+  const clearSpaceTarget = useCallback(() => setSpaceTarget(null), []);
   const [cardPickerOpen, setCardPickerOpen] = useState(false);
   const [viewProfileId, setViewProfileId] = useState<string | null>(null);
   // Đang gửi danh thiếp của người này (mở từ popup hồ sơ)
@@ -244,6 +253,14 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
       setWorkspace('messenger');
     }
   }, [accessLoaded, workspace, user, setWorkspace]);
+  // Spaces assignment toast or push notification: switch to Spaces with that issue open
+  const openSpaceIssue = useCallback(
+    (target: SpaceTarget) => {
+      setSpaceTarget(target);
+      setWorkspace('spaces');
+    },
+    [setWorkspace],
+  );
   const { canReview: canReviewGallery } = useGalleryAccess();
   const { data: galleryReview } = useQuery({
     queryKey: queryKeys.galleryReviewCount,
@@ -333,6 +350,7 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   const tabUnread = useMemo(() => countAlertingRooms(rooms), [rooms]);
   useChatNotifications({
     onOpenRoom: openRoomFromNotice,
+    onOpenSpaceIssue: openSpaceIssue,
     unread: tabUnread,
     roomsReady: !roomList.loadingRooms,
   });
@@ -450,6 +468,7 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
     setPending: chat.setPending,
     setRooms: roomList.setRooms,
     setOnline: chat.setOnline,
+    onOpenSpaceIssue: openSpaceIssue,
   });
   const call = useChatCall({
     user,
@@ -782,6 +801,8 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
           onAssign={(preset) => setAssigning(preset ?? {})}
           onAssigned={onAssigned}
         />
+      ) : workspace === 'spaces' ? (
+        <SpacesPage user={user} target={spaceTarget} onTargetHandled={clearSpaceTarget} />
       ) : workspace === 'contacts' ? (
         <ContactsPage
           onlineUserIds={onlineUserIds}

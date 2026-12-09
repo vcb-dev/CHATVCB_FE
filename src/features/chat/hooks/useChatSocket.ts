@@ -1,4 +1,4 @@
-import { message as antMessage } from 'antd';
+import { message as antMessage, notification } from 'antd';
 import {
   useCallback,
   useEffect,
@@ -18,6 +18,18 @@ import { isChatVisible, notifyIncoming } from '@/lib/notify';
 import { onPushEndpointChange, pushEndpoint } from '@/lib/push';
 import { TOPIC_GENERAL_KEY, topicKeyOf } from '@/lib/topicConstants';
 import { USER_NOTES_EVENT } from '@/lib/userNoteConstants';
+import { SPACE_EVENTS } from '@/lib/spacesConstants';
+import type {
+  SpaceAssignedEvent,
+  SpaceIssue,
+  SpaceIssueEvent,
+  SpaceIssueRemovedEvent,
+  SpaceRefEvent,
+  SpaceRemovedEvent,
+  SpaceSummary,
+  SpaceTarget,
+} from '@/features/spaces/types';
+import { removeIssue, upsertIssue } from '@/features/spaces/utils/board';
 import type {
   GalleryPendingEvent,
   GalleryReviewedEvent,
@@ -89,6 +101,8 @@ type Options = {
   setPending: Dispatch<SetStateAction<boolean>>;
   setRooms: Dispatch<SetStateAction<Room[]>>;
   setOnline: Dispatch<SetStateAction<PresenceUser[]>>;
+  /** Opens the Spaces workspace on a space/issue (assignment toast) */
+  onOpenSpaceIssue: (target: SpaceTarget) => void;
 };
 
 export function useChatSocket(options: Options) {
@@ -174,6 +188,8 @@ export function useChatSocket(options: Options) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.newsLibrary });
       // Lần nối đầu thì trang vừa tải xong; chỉ nối lại mới lỡ sự kiện phòng
       if (connectedBefore) {
+        // Spaces events missed while offline (moves, deletes, removal from a space) are not replayed
+        void queryClient.invalidateQueries({ queryKey: queryKeys.spaces });
         void queryClient.invalidateQueries({ queryKey: queryKeys.rooms });
         void queryClient.invalidateQueries({ queryKey: queryKeys.allTopics });
         refreshAfterReconnect(queryClient, roomIdRef.current);
@@ -508,6 +524,46 @@ export function useChatSocket(options: Options) {
     });
     socket.on(USER_NOTES_EVENT, () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.userNotes });
+    });
+    // Spaces boards: patch the cached board in place; spaces never opened on this device are skipped
+    socket.on(SPACE_EVENTS.issue, ({ spaceId, issue }: SpaceIssueEvent) => {
+      if (queryClient.getQueryData(queryKeys.spaceIssues(spaceId))) {
+        queryClient.setQueryData<SpaceIssue[]>(queryKeys.spaceIssues(spaceId), (list) => upsertIssue(list, issue));
+      }
+    });
+    socket.on(SPACE_EVENTS.issueRemoved, ({ spaceId, issueId }: SpaceIssueRemovedEvent) => {
+      if (queryClient.getQueryData(queryKeys.spaceIssues(spaceId))) {
+        queryClient.setQueryData<SpaceIssue[]>(queryKeys.spaceIssues(spaceId), (list) => removeIssue(list, issueId));
+      }
+    });
+    socket.on(SPACE_EVENTS.updated, ({ spaceId }: SpaceRefEvent) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.spaces, exact: true });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.space(spaceId), exact: true });
+    });
+    socket.on(SPACE_EVENTS.removed, ({ spaceId, name, reason, actorId }: SpaceRemovedEvent) => {
+      // Drop it from the list first so the page moves on before the board queries go away
+      queryClient.setQueryData<SpaceSummary[]>(queryKeys.spaces, (list) => list?.filter((space) => space.id !== spaceId));
+      queryClient.removeQueries({ queryKey: queryKeys.space(spaceId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.spaces, exact: true });
+      if (actorId !== latestRef.current.user.id) {
+        void antMessage.info({
+          key: `space-removed-${spaceId}`,
+          content: reason === 'deleted' ? `Không gian "${name}" đã bị xoá` : `Bạn không còn ở không gian "${name}"`,
+        });
+      }
+    });
+    socket.on(SPACE_EVENTS.assigned, ({ spaceId, issue, actorName }: SpaceAssignedEvent) => {
+      const key = `space-issue-${issue.id}`;
+      notification.info({
+        key,
+        title: `${actorName} giao cho bạn`,
+        description: `${issue.key} · ${issue.title}`,
+        className: 'space-assigned-toast',
+        onClick: () => {
+          notification.destroy(key);
+          latestRef.current.onOpenSpaceIssue({ spaceId, issueId: issue.id });
+        },
+      });
     });
     // Tin nhắn đã báo rồi nên ở đây chỉ làm mới danh sách, không thông báo lần nữa
     socket.on('task', (payload: TaskEvent) => {

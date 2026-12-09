@@ -85,4 +85,8 @@ export const queryKeys = {
   newsFacebookStatus: ['news-facebook', 'status'] as const,
   newsFacebookPages: ['news-facebook', 'pages'] as const,
   newsPickerPhotos: (albumId: string) => ['news-library', 'picker', albumId] as const,
+  spaces: ['spaces'] as const,
+  space: (spaceId: string) => ['spaces', spaceId] as const,
+  spaceIssues: (spaceId: string) => ['spaces', spaceId, 'issues'] as const,
+  spaceDepartments: ['spaces-departments'] as const,
 };

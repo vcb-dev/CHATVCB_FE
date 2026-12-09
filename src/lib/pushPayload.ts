@@ -23,4 +23,6 @@ export type PushPayload = {
   silent?: boolean;
   /** Cuộc gọi đến: hiện nút Nghe / Từ chối */
   call?: PushCallAction;
+  /** Spaces issue just assigned: clicking opens that space and issue */
+  space?: { spaceId: string; issueId: string };
 };

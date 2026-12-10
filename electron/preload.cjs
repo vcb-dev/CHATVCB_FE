@@ -33,7 +33,7 @@ contextBridge.exposeInMainWorld('chatvcb', {
     ipcRenderer.send('chatvcb:call-alert', Boolean(on));
   },
   onOpenRoom(handler) {
-    const listener = (_event, roomId) => handler(roomId);
+    const listener = (_event, roomId, topicId) => handler(roomId, topicId);
     ipcRenderer.on('chatvcb:open-room', listener);
     return () => ipcRenderer.removeListener('chatvcb:open-room', listener);
   },

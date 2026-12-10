@@ -163,6 +163,7 @@ export function GroupReportsCard({
         <ReportTemplateModal
           open={creating || Boolean(editing)}
           roomId={room.id}
+          isForum={Boolean(room.isForum)}
           members={members}
           template={editing ?? undefined}
           onClose={() => {

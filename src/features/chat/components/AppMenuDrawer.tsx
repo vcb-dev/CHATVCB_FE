@@ -15,6 +15,7 @@ import {
   MoonOutlined,
   NotificationOutlined,
   PictureOutlined,
+  ProjectOutlined,
   SafetyOutlined,
   SunOutlined,
   TeamOutlined,
@@ -33,6 +34,7 @@ import type { Workspace } from '../hooks/useWorkspace';
 const WORKSPACE_ICONS: Record<Workspace, typeof MessageOutlined> = {
   messenger: MessageOutlined,
   tasks: CheckSquareOutlined,
+  spaces: ProjectOutlined,
   contacts: ContactsOutlined,
   email: MailOutlined,
   docs: FileTextOutlined,
@@ -47,6 +49,7 @@ const WORKSPACE_ICONS: Record<Workspace, typeof MessageOutlined> = {
 const MAIN_WORKSPACES: Workspace[] = [
   'messenger',
   'tasks',
+  'spaces',
   'contacts',
   'email',
   'docs',

@@ -2,13 +2,14 @@ import { PushpinOutlined } from '@ant-design/icons';
 import { Popover } from 'antd';
 import { useMemo } from 'react';
 import type { ChatMessage } from '@/types';
+import { withMentionNames } from '../utils/mentions';
 
 function pinPreview(item: ChatMessage) {
   if (item.recalled) {
     return 'Tin nhắn đã được thu hồi';
   }
   return (
-    item.content.trim() ||
+    withMentionNames(item.content.trim(), item.mentionNames) ||
     (item.fileName ? `[Tệp] ${item.fileName}` : '') ||
     (item.imageUrl ? '[Ảnh]' : 'Tin đã ghim')
   );

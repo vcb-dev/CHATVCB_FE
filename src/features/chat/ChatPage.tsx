@@ -21,11 +21,14 @@ import { useGalleryAccess } from '@/features/gallery/hooks/useGalleryAccess';
 import { chatImagesOf } from '@/features/gallery/utils/chatImages';
 import { HrPage } from '@/features/hr/HrPage';
 import { AppMenuContext } from '@/lib/appMenu';
+import { threadKeyOf, TOPIC_GENERAL_KEY, topicKeyOf } from '@/lib/topicConstants';
 import { canAccessWorkspace } from '@/lib/workspaces';
 import { ProfileDrawer } from '@/features/profile/ProfileDrawer';
 import { SendCardModal } from '@/features/profile/SendCardModal';
 import { UserProfileModal } from '@/features/profile/UserProfileModal';
-import type { CallMode, ChatMessage, Room, Task, TaskPreset, User } from '@/types';
+import type { CallMode, ChatMessage, RichPayload, Room, Task, TaskPreset, User } from '@/types';
+import type { SpaceTarget } from '@/features/spaces/types';
+import { takeSpaceParams } from '@/features/spaces/utils/spaceParams';
 import { CallOverlay } from './components/CallOverlay';
 import { ChatHeader } from './components/ChatHeader';
 import { ChatSidebar } from './components/ChatSidebar';
@@ -50,12 +53,15 @@ import { PollCreateModal } from './components/PollCreateModal';
 import { ReminderModal } from './components/ReminderModal';
 import { TaskModal } from './components/TaskModal';
 import { TypingIndicator } from './components/TypingIndicator';
+import { TopicTabs } from './components/TopicTabs';
+import { TopicModal } from './components/TopicModal';
 import { parseJoinHash } from './utils/invite';
 import { canEditItem } from './utils/rooms';
 import { useBackClose } from './hooks/useBackClose';
 import { useChatNotifications } from './hooks/useChatNotifications';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { useChatRoom } from './hooks/useChatRoom';
+import { useTopics } from './hooks/useTopics';
 import { useBlockUser } from './hooks/useBlockUser';
 import { useChatCall } from './hooks/useChatCall';
 import { useChatSocket } from './hooks/useChatSocket';
@@ -66,7 +72,7 @@ import { useOpenTask } from './hooks/useOpenTask';
 import { useReactMessage } from './hooks/useReactMessage';
 import { useRoomList } from './hooks/useRoomList';
 import { useSendMessage } from './hooks/useSendMessage';
-import { isTemp } from './utils/messageCache';
+import { isNewest, isTemp, movedInTime, sortMessages } from './utils/messageCache';
 import { useRoomPrefs } from './hooks/useRoomPrefs';
 import { LastSeenContext, useLastSeen } from './hooks/useLastSeen';
 import { useRoomTools } from './hooks/useRoomTools';
@@ -140,6 +146,9 @@ const NewsPage = withLazy(() =>
 const TasksPage = withLazy(() =>
   import('@/features/tasks/TasksPage').then((m) => ({ default: m.TasksPage })),
 );
+const SpacesPage = withLazy(() =>
+  import('@/features/spaces/SpacesPage').then((m) => ({ default: m.SpacesPage })),
+);
 
 export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   const narrow = useMediaQuery('(max-width: 1100px)');
@@ -212,6 +221,10 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   /** Đang mở hộp "Cuộc trò chuyện mới" ở tab nào; null là đóng. */
   const [newChat, setNewChat] = useState<'direct' | 'group' | null>(null);
   const [assigning, setAssigning] = useState<TaskPreset | null>(null);
+  // Space/issue to open in the Spaces workspace (toast, push notification, ?space=&issue=)
+  // Read in the initializer: useWorkspace's mount effect clears the query string
+  const [spaceTarget, setSpaceTarget] = useState<SpaceTarget | null>(takeSpaceParams);
+  const clearSpaceTarget = useCallback(() => setSpaceTarget(null), []);
   const [cardPickerOpen, setCardPickerOpen] = useState(false);
   const [viewProfileId, setViewProfileId] = useState<string | null>(null);
   // Đang gửi danh thiếp của người này (mở từ popup hồ sơ)
@@ -240,6 +253,14 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
       setWorkspace('messenger');
     }
   }, [accessLoaded, workspace, user, setWorkspace]);
+  // Spaces assignment toast or push notification: switch to Spaces with that issue open
+  const openSpaceIssue = useCallback(
+    (target: SpaceTarget) => {
+      setSpaceTarget(target);
+      setWorkspace('spaces');
+    },
+    [setWorkspace],
+  );
   const { canReview: canReviewGallery } = useGalleryAccess();
   const { data: galleryReview } = useQuery({
     queryKey: queryKeys.galleryReviewCount,
@@ -255,6 +276,10 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   const isViewingRoom = useCallback(() => isViewingChat() && !onListPaneRef.current, [isViewingChat]);
   const roomList = useRoomList({ isViewingChat: isViewingRoom, setError, onRoomOpened: setPhoneRoomId });
   const { rooms, room, roomId } = roomList;
+  const topics = useTopics(room);
+  const { isForum, topicKey } = topics;
+  const threadKey = threadKeyOf(roomId, topicKey);
+  const sendTopicId = topicKey === TOPIC_GENERAL_KEY ? undefined : topicKey;
   const onListPane = phone && (!roomId || phoneRoomId !== roomId);
   onListPaneRef.current = onListPane;
 
@@ -284,14 +309,24 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
     removeRoom: roomList.removeRoom,
     askBlock,
   });
-  const tools = useRoomTools({ roomId, setWorkspace, openRoom: roomList.openRoom });
+  const openRoomInGeneral = (target: Room) => {
+    topics.closeTopic();
+    return roomList.openRoom(target);
+  };
+  const tools = useRoomTools({ roomId, setWorkspace, openRoom: openRoomInGeneral });
 
-  const openRoomFromNotice = (id: string) => {
-    setWorkspace('messenger');
-    const target = rooms.find((r) => r.id === id);
-    if (target) {
+  const openRoomFromNotice = async (id: string, topicId?: string | null) => {
+    try {
+      const target = await roomList.findRoom(id);
+      setWorkspace('messenger');
+      if (target.isForum && topicId !== undefined) topics.openTopic(id, topicKeyOf(topicId));
+      else topics.closeTopic();
+      if (!rooms.some((item) => item.id === id) || target.hidden) {
+        await roomList.openRoom(target);
+        return;
+      }
       roomList.selectRoom(target);
-    } else {
+    } catch {
       void antMessage.info('Cuộc trò chuyện không còn trong danh sách.');
     }
   };
@@ -299,7 +334,7 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   // Mở cuộc trò chuyện từ Danh bạ hoặc hồ sơ thì chuyển hẳn về Messenger
   const openRoomFromContacts = (target: Room) => {
     setWorkspace('messenger');
-    void roomList.openRoom(target);
+    void openRoomInGeneral(target);
   };
 
   const toggleInfo = useCallback(() => {
@@ -315,6 +350,7 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   const tabUnread = useMemo(() => countAlertingRooms(rooms), [rooms]);
   useChatNotifications({
     onOpenRoom: openRoomFromNotice,
+    onOpenSpaceIssue: openSpaceIssue,
     unread: tabUnread,
     roomsReady: !roomList.loadingRooms,
   });
@@ -331,11 +367,16 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   // Tab "Tệp từ chat" của Docs: về Messenger và cuộn tới tin chứa tệp
   const openMessageFromDocs = (targetRoomId: string, messageId: string, createdAt: string) => {
     setWorkspace('messenger');
-    chat.openMessage(targetRoomId, messageId, createdAt);
+    chat.openMessage(targetRoomId, messageId, createdAt, null);
   };
   const chat = useChatRoom({
     user,
     roomId,
+    isForum,
+    topicKey,
+    topicUnread: topics.activeTopic?.unreadCount,
+    findRoom: roomList.findRoom,
+    onTopicOpened: topics.openTopic,
     roomIdRef: roomList.roomIdRef,
     unreadOnOpenRef: roomList.unreadOnOpenRef,
     workspace,
@@ -364,26 +405,38 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   const sender = useSendMessage({
     user,
     roomId,
+    topicKey,
     setRooms: roomList.setRooms,
     markMessageRead: chat.markMessageRead,
   });
+  // Note reply: open the 1-1 chat first (its upsert carries the room as fetched before sending),
+  // then send like the composer so the message shows at once and the room jumps to the top.
+  const replyToNote = async (target: Room, rich: RichPayload) => {
+    await openRoomInGeneral(target);
+    sender.send({ content: '', rich }, target.id);
+  };
   const react = useReactMessage(user);
   const composer = useComposer({
     roomId,
+    threadKey,
     messages: chat.messages,
+    members: chat.members,
     send: sender.send,
     setMessages: chat.setMessages,
     setError,
   });
+  const myRole = chat.members.find((member) => member.id === user.id)?.role ?? room?.myRole;
+  const canManageTopics = myRole === 'owner' || myRole === 'admin';
+  const topicClosed = Boolean(topics.activeTopic?.closedAt && !canManageTopics);
   const drop = useFileDrop({
-    disabled: !roomId || Boolean(composer.editing),
+    disabled: !roomId || topicClosed || Boolean(composer.editing),
     onFiles: (files) => {
       const { images, docs } = splitDropped(files);
       if (images.length) composer.addImages(images);
       if (docs.length) composer.addDocs(docs);
     },
   });
-  const selection = useMessageSelection(roomId);
+  const selection = useMessageSelection(threadKey);
   const { handleMessageAction, handleReact, handleDeleteMany } = useMessageActions({
     roomId,
     setMessages: chat.setMessages,
@@ -409,6 +462,7 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
     user,
     myHandle,
     roomId,
+    topicKey,
     roomIdRef: roomList.roomIdRef,
     rooms,
     refreshRooms: roomList.refreshRooms,
@@ -421,8 +475,7 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
     setPending: chat.setPending,
     setRooms: roomList.setRooms,
     setOnline: chat.setOnline,
-    setReads: chat.setReads,
-    setPins: chat.setPins,
+    onOpenSpaceIssue: openSpaceIssue,
   });
   const call = useChatCall({
     user,
@@ -468,8 +521,9 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
     messagesLoaded: chat.messagesLoaded,
     setWorkspace,
     findRoom: roomList.findRoom,
-    openRoom: roomList.openRoom,
+    openRoom: openRoomInGeneral,
     jumpToMessage: chat.jumpToMessage,
+    openForumMessage: chat.openMessage,
   });
 
   useEffect(() => {
@@ -478,6 +532,10 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
     // Việc giao theo phòng đang mở: để modal mở qua phòng khác là tạo nhầm phòng
     tools.setToolModal((current) => (current === 'task' ? null : current));
   }, [roomId]);
+  useEffect(() => {
+    tools.setToolModal((current) => current === 'task' || current === 'poll' ? null : current);
+    setCardPickerOpen(false);
+  }, [threadKey]);
 
   const isDirect = Boolean(room && isDirectRoom(room));
   const locked = Boolean(room?.settings?.adminOnlySend && room.myRole === 'member');
@@ -572,8 +630,11 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
           onlineUsers={onlineUsers}
           isRoomOnline={isRoomOnline}
           onSearchTextChange={setSearchText}
-          onSelectRoom={roomList.selectRoom}
-          onOpenRoom={roomList.openRoom}
+          onSelectRoom={(target) => {
+            topics.closeTopic();
+            roomList.selectRoom(target);
+          }}
+          onOpenRoom={openRoomInGeneral}
           onOpenMessage={chat.openMessage}
           onLoadMoreRooms={roomList.loadMoreRooms}
           onNewChat={() => setNewChat('direct')}
@@ -623,6 +684,20 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
             onBack={phone ? backToList : undefined}
             backBadge={messengerUnread}
           />
+          {topicKey ? (
+            <TopicTabs
+              key={roomId}
+              topics={topics.items}
+              activeKey={topicKey}
+              canManage={canManageTopics}
+              loading={topics.loading}
+              failed={topics.failed}
+              onRetry={topics.reload}
+              onSelect={(key) => topics.openTopic(roomId, key)}
+              onEdit={topics.editTopic}
+              onChangeClosed={(topic, closed) => void topics.changeTopic(topic, closed)}
+            />
+          ) : null}
           <PinBar pins={chat.pins} onJump={chat.jumpToMessage} />
           <MessageList
             listRef={chat.listRef}
@@ -650,16 +725,24 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
             onJumpLatest={chat.scrollToLatest}
             onMarkRead={markRead}
             onViewProfile={setViewProfileId}
-            onOpenRoom={roomList.openRoom}
+            onOpenRoom={openRoomInGeneral}
             onAction={handleMessageAction}
             onReact={handleReact}
             onJump={chat.jumpToMessage}
-            onMessageUpdated={(next) =>
-              chat.setMessages((cur) => cur.map((m) => (m.id === next.id ? next : m)))
-            }
+            onMessageUpdated={(next) => {
+              chat.setMessages((cur) => {
+                const items = cur.map((m) => (m.id === next.id ? next : m));
+                return movedInTime(cur, next) ? sortMessages(items) : items;
+              });
+              // Vừa bình chọn: BE đưa thẻ xuống làm tin mới nhất (socket có thể tới trước response),
+              // kéo khung xuống cuối để thấy thẻ và dòng "… đã bình chọn"
+              if (next.poll && isNewest(chat.messages, next)) {
+                chat.scrollToLatest();
+              }
+            }}
             onOpenNote={tools.openNoteById}
           />
-          <TypingIndicator typing={typing} roomId={roomId} members={chat.members} />
+          <TypingIndicator typing={topicKey ? typing.filter((item) => topicKeyOf(item.topicId) === topicKey) : typing} roomId={roomId} members={chat.members} />
           {selection.selecting ? (
             <SelectionBar
               count={selectedMessages.length}
@@ -675,13 +758,15 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
             />
           ) : null}
           <Composer
+            key={threadKey}
             room={room}
             userId={user.id}
             members={chat.members}
             membersLoaded={chat.membersLoaded}
             online={chat.online}
             disabled={!roomId}
-            locked={locked}
+            locked={locked || topicClosed}
+            topicClosed={topicClosed}
             error={error}
             form={composer.form}
             emitTyping={emitTyping}
@@ -708,6 +793,10 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
             blockedByMe={Boolean(room?.blockedByMe)}
             blockedMe={Boolean(room?.blockedMe)}
             onUnblock={() => room?.peerUserId && void setBlocked(room.peerUserId, false)}
+            expiresInSec={composer.expiresInSec}
+            onExpiresChange={composer.setExpiresInSec}
+            viewOnce={composer.viewOnce}
+            onViewOnceChange={composer.setViewOnce}
           />
           <DropOverlay visible={drop.dragging} />
         </main>
@@ -719,6 +808,8 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
           onAssign={(preset) => setAssigning(preset ?? {})}
           onAssigned={onAssigned}
         />
+      ) : workspace === 'spaces' ? (
+        <SpacesPage user={user} target={spaceTarget} onTargetHandled={clearSpaceTarget} />
       ) : workspace === 'contacts' ? (
         <ContactsPage
           onlineUserIds={onlineUserIds}
@@ -766,13 +857,15 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
         rightPane === 'search' && room ? (
           <ConversationSearch
             room={room}
+            topicKey={topicKey}
+            topics={topics.items}
             members={chat.members}
             overlay={groupOverlay}
             onClose={() => {
               setRightPane('info');
               setGroupOverlay(false);
             }}
-            onJump={(id, at) => void chat.jumpToMessage(id, at)}
+            onJump={(hit) => chat.openMessage(hit.roomId, hit.id, hit.createdAt, hit.topicId ?? null)}
           />
         ) : (
           <GroupDrawer
@@ -786,7 +879,7 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
             onRoomUpdated={roomList.updateRoom}
             onMembersUpdated={chat.setMembers}
             onRoomRemoved={roomList.removeRoom}
-            onJumpMessage={chat.jumpToMessage}
+            onJumpMessage={(id, at) => isForum ? chat.openMessage(roomId, id, at) : chat.jumpToMessage(id, at)}
             onViewProfile={(uid) => setViewProfileId(uid)}
             prefs={roomPrefs}
             onEditReminder={tools.setEditingReminder}
@@ -881,18 +974,24 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
         }}
         onOpenRoom={(targetRoom) => {
           setWorkspace('messenger');
-          roomList.openRoom(targetRoom);
+          void openRoomInGeneral(targetRoom);
         }}
       />
       <PollCreateModal
         open={tools.toolModal === 'poll'}
         roomId={roomId}
+        topicId={sendTopicId}
         onClose={() => tools.setToolModal(null)}
         onCreated={chat.appendMessage}
       />
+      {topics.editor && canManageTopics ? (
+        <TopicModal key={`${topics.editor.roomId}:${topics.editor.topic?.id ?? 'new'}`}
+          topic={topics.editor.topic} onSave={topics.saveTopic} onClose={topics.closeEditor} />
+      ) : null}
       <ReminderModal
         open={tools.toolModal === 'reminder' || Boolean(tools.editingReminder)}
         roomId={roomId}
+        topicId={sendTopicId}
         reminder={tools.editingReminder}
         onClose={() => {
           tools.setToolModal(null);
@@ -902,6 +1001,7 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
       <NoteModal
         open={tools.toolModal === 'note' || Boolean(tools.openNote)}
         roomId={roomId}
+        topicId={sendTopicId}
         note={tools.openNote}
         canEdit={tools.openNote && room ? canEditItem(room, tools.openNote.creatorId, user.id) : true}
         onClose={() => {
@@ -914,11 +1014,13 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
         note={viewedNote}
         onClose={() => setNoteView(null)}
         onCompose={() => setNoteView({ kind: 'compose' })}
-        onOpenRoom={roomList.openRoom}
+        rooms={rooms}
+        onReply={replyToNote}
       />
       <TaskModal
         open={tools.toolModal === 'task'}
         roomId={roomId}
+        topicId={sendTopicId}
         members={chat.members}
         currentUserId={user.id}
         isDirect={isDirect}

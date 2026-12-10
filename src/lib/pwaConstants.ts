@@ -8,6 +8,8 @@ export const PUSH_BADGE = '/pwa-badge-96.png';
 
 /** SW → trang khi bấm thông báo lúc app đang mở */
 export const OPEN_ROOM_MESSAGE = 'chatvcb:open-room';
+/** SW → page: a Spaces assignment notification was clicked while the app is open */
+export const OPEN_SPACE_ISSUE_MESSAGE = 'chatvcb:open-space-issue';
 /** SW → trang: bấm "Nghe" trên thông báo cuộc gọi lúc app đang mở */
 export const ANSWER_CALL_MESSAGE = 'chatvcb:answer-call';
 /** Tham số URL khi bấm "Nghe" lúc app đã đóng: `/?room=<roomId>&answer=<callId>` */

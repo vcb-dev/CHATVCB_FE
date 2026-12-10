@@ -12,6 +12,7 @@ export function useOpenTask({
   findRoom,
   openRoom,
   jumpToMessage,
+  openForumMessage,
 }: {
   roomId: string;
   workspace: Workspace;
@@ -20,6 +21,7 @@ export function useOpenTask({
   findRoom: (id: string) => Promise<Room>;
   openRoom: (room: Room) => Promise<void>;
   jumpToMessage: (id: string, createdAt?: string) => Promise<void>;
+  openForumMessage: (roomId: string, id: string, createdAt?: string) => Promise<void>;
 }) {
   const [pending, setPending] = useState<Task | null>(null);
   const jumpRef = useRef(jumpToMessage);
@@ -58,6 +60,11 @@ export function useOpenTask({
     try {
       const target = await findRoom(task.roomId);
       if (superseded()) {
+        return;
+      }
+      if (target.isForum && task.messageId) {
+        setWorkspace('messenger');
+        await openForumMessage(target.id, task.messageId, task.createdAt);
         return;
       }
       await openRoom(target);

@@ -8,13 +8,15 @@ import { EmptyState } from '@/components/EmptyState';
 import { LoadingState } from '@/components/LoadingState';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import type { ChatMessage, Room, RoomMember, RoomMessageSearch } from '@/types';
+import { topicKeyOf } from '@/lib/topicConstants';
+import type { ChatMessage, Room, RoomMember, RoomMessageSearch, RoomTopic } from '@/types';
 import { formatShort } from '../utils/datetime';
+import { withMentionNames } from '../utils/mentions';
 
 const { RangePicker } = DatePicker;
 
 function snippetText(hit: ChatMessage): string {
-  if (hit.content) return hit.content;
+  if (hit.content) return withMentionNames(hit.content, hit.mentionNames);
   if (hit.imageId || (hit.images && hit.images.length > 0)) return '[Ảnh]';
   if (hit.fileId || hit.fileName) return `[Tệp] ${hit.fileName ?? ''}`.trim();
   return '';
@@ -36,13 +38,15 @@ function highlightQuery(text: string, query?: string) {
 
 type Props = {
   room: Room;
+  topicKey?: string;
+  topics: RoomTopic[];
   members: RoomMember[];
   overlay: boolean;
   onClose: () => void;
-  onJump: (id: string, createdAt: string) => void;
+  onJump: (message: ChatMessage) => void;
 };
 
-export function ConversationSearch({ room, members, overlay, onClose, onJump }: Props) {
+export function ConversationSearch({ room, topicKey, topics, members, overlay, onClose, onJump }: Props) {
   const [text, setText] = useState('');
   const q = useDebouncedValue(text);
   const [senderId, setSenderId] = useState<string | undefined>(undefined);
@@ -54,8 +58,9 @@ export function ConversationSearch({ room, members, overlay, onClose, onJump }: 
       senderId: senderId || undefined,
       from: range?.[0],
       to: range?.[1],
+      topicId: topicKey,
     }),
-    [q, senderId, range],
+    [q, senderId, range, topicKey],
   );
 
   const hasFilter = Boolean(params.q || params.senderId || params.from || params.to);
@@ -155,7 +160,7 @@ export function ConversationSearch({ room, members, overlay, onClose, onJump }: 
                   type="button"
                   className="search-hit"
                   onClick={() => {
-                    onJump(hit.id, hit.createdAt);
+                    onJump(hit);
                     if (overlay) onClose();
                   }}
                 >
@@ -172,6 +177,11 @@ export function ConversationSearch({ room, members, overlay, onClose, onJump }: 
                       <span className="search-hit-name">{hit.authorName}</span>
                       <span className="search-hit-time">{formatShort(hit.createdAt)}</span>
                     </div>
+                    {room.isForum ? (
+                      <small className="search-hit-topic">
+                        {topics.find((topic) => topicKeyOf(topic.id) === topicKeyOf(hit.topicId))?.title}
+                      </small>
+                    ) : null}
                     <div className="search-hit-text">{highlightQuery(snippet, params.q)}</div>
                   </div>
                 </button>

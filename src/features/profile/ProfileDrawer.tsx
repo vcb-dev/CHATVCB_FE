@@ -22,6 +22,7 @@ import { queryKeys } from '@/api/queryKeys';
 import { FormField } from '@/components/FormField';
 import { UserAvatar } from '@/components/UserAvatar';
 import { BlockedUsers } from './BlockedUsers';
+import { CloseFriends } from './CloseFriends';
 import { can, P } from '@/lib/access';
 import { avatarCoverGradient } from '@/lib/avatar';
 import { compressImage } from '@/lib/image';
@@ -224,6 +225,9 @@ export function ProfileDrawer({ open, user, onClose, onUpdated, onUnblock }: Pro
               }}
             />
           </div>
+
+          <Divider style={{ margin: '14px 0' }} />
+          <CloseFriends open={open} meId={user.id} />
 
           {onUnblock ? (
             <>

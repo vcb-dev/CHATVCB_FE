@@ -80,6 +80,30 @@ export function mergeLatest(
   };
 }
 
+/**
+ * Tin đặt vạch "Tin nhắn chưa đọc". Vạch gắn với tin chưa đọc đầu tiên lúc mở phòng (`id`, giờ lúc đó `at`);
+ * tin đó bị dời xuống cuối (thẻ bình chọn vừa có người bình chọn) thì vạch ở lại chỗ cũ, trước tin kế tiếp.
+ */
+export function unreadAnchorId(items: ChatMessage[], first: { id: string | null; at: number }): string | null {
+  const current = items.find((item) => item.id === first.id);
+  if (!first.id || !current || timeOf(current) === first.at) {
+    return first.id;
+  }
+  return items.find((item) => !isTemp(item) && item.id !== first.id && timeOf(item) >= first.at)?.id ?? null;
+}
+
+/** Tin này mới nhất trong các tin thật, tính theo giờ (có thể vừa đổi) của chính nó. */
+export function isNewest(items: ChatMessage[], message: ChatMessage): boolean {
+  const at = timeOf(message);
+  return items.every((item) => isTemp(item) || item.id === message.id || timeOf(item) <= at);
+}
+
+/** Tin đổi giờ (thẻ bình chọn được BE đưa xuống cuối khi có người bình chọn). */
+export function movedInTime(items: ChatMessage[], next: ChatMessage): boolean {
+  const prev = items.find((item) => item.id === next.id);
+  return Boolean(prev && prev.createdAt !== next.createdAt);
+}
+
 /** Tin mới (socket, gửi xong, giao việc…): chèn theo thời gian, đã có thì thôi. */
 export function receiveMessage(cache: MessagesCache, message: ChatMessage): MessagesCache {
   if (cache.items.some((item) => item.id === message.id)) {
@@ -261,6 +285,8 @@ export function replyOf(message: ChatMessage): MessageReply {
     fileName: message.fileName,
     fileUrl: message.fileUrl,
     recalled: message.recalled,
+    expired: message.expired,
+    viewOnce: message.viewOnce,
   };
 }
 
@@ -268,6 +294,7 @@ export function replyOf(message: ChatMessage): MessageReply {
 export function buildTempMessage(input: {
   clientId: string;
   roomId: string;
+  topicId?: string;
   user: { id: string; name: string; avatarUrl?: string };
   content: string;
   replyTo?: ChatMessage | null;
@@ -275,12 +302,15 @@ export function buildTempMessage(input: {
   imageUrl?: string;
   images?: { id: string; url: string }[];
   file?: { url: string; name: string; sizeBytes?: number; mimeType?: string };
+  expiresAt?: string;
+  mentionNames?: Record<string, string>;
 }): ChatMessage {
   return {
     id: `tmp-${input.clientId}`,
     clientId: input.clientId,
     sendState: 'sending',
     roomId: input.roomId,
+    topicId: input.topicId ?? null,
     userId: input.user.id,
     authorName: input.user.name,
     authorAvatarUrl: input.user.avatarUrl,
@@ -296,6 +326,9 @@ export function buildTempMessage(input: {
     replyToId: input.replyTo?.id ?? null,
     replyTo: input.replyTo ? replyOf(input.replyTo) : null,
     reactions: [],
+    expiresAt: input.expiresAt ?? null,
+    // Tên tag của chữ mình gõ + của tin được trả lời (trích dẫn cũng hiện tên)
+    mentionNames: { ...input.replyTo?.mentionNames, ...input.mentionNames },
     createdAt: new Date().toISOString(),
   };
 }

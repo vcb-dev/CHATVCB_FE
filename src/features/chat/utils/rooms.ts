@@ -1,5 +1,7 @@
 import type { ChatMessage, Room, RoomHit } from '@/types';
 import { isVoice } from './attachments';
+import { recalledText } from './expiry';
+import { withMentionNames } from './mentions';
 import { richLabel } from './rich';
 
 export function roomFromHit(hit: RoomHit): Room {
@@ -147,7 +149,7 @@ export function mergeRooms(
     combinedNext = [...next, ...olderRooms];
   }
   const nextList = sortRooms(combinedNext).map((r) =>
-    viewing && r.id === currentId ? { ...r, unreadCount: 0 } : r,
+    viewing && r.id === currentId && !r.isForum ? { ...r, unreadCount: 0 } : r,
   );
   const currentInPrev = prev.find((r) => r.id === currentId);
   if (
@@ -173,7 +175,9 @@ export function previewOf(
   }
   let body = '';
   if (message.recalled) {
-    body = 'Tin nhắn đã được thu hồi';
+    body = recalledText(message);
+  } else if (message.viewOnce) {
+    body = 'Ảnh xem 1 lần';
   } else if (message.rich) {
     body = richLabel(message.rich);
   } else if (message.task) {
@@ -187,7 +191,8 @@ export function previewOf(
         ? `[Tệp] ${message.fileName}`
         : 'Tệp đính kèm';
   } else {
-    const text = message.content.trim();
+    // Tag `@handle` hiện thành `@Tên` (biệt danh trong nhóm, không có thì họ tên), khớp dòng xem trước của BE
+    const text = withMentionNames(message.content.trim(), message.mentionNames);
     body = text.length <= 120 ? text : `${text.slice(0, 120)}…`;
   }
 

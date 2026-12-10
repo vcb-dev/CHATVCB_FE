@@ -16,10 +16,13 @@ export type PushPayload = {
   /** Cùng tag thì thông báo mới thay thông báo cũ: `room-<roomId>` cho tin nhắn, `call-<callId>` cho cuộc gọi */
   tag?: string;
   roomId?: string;
+  topicId?: string;
   /** Cuộc gọi đến: giữ thông báo tới khi người dùng bấm/vuốt */
   requireInteraction?: boolean;
   /** Thay thông báo cũ mà không kêu/rung (vd "Đã nghe máy" thay "Đang gọi…") */
   silent?: boolean;
   /** Cuộc gọi đến: hiện nút Nghe / Từ chối */
   call?: PushCallAction;
+  /** Spaces issue just assigned: clicking opens that space and issue */
+  space?: { spaceId: string; issueId: string };
 };

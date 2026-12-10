@@ -13,10 +13,12 @@ const FORMATS = [
 
 type UseVoiceRecorderOptions = {
   roomId: string;
-  onDone: (blob: Blob) => void;
+  onDone: (blob: Blob, durationMs: number) => void;
+  /** Tự dừng khi ghi tới mức này (mặc định 5 phút như tin thoại; ghi chú ghi âm 30 giây) */
+  maxMs?: number;
 };
 
-export function useVoiceRecorder({ roomId, onDone }: UseVoiceRecorderOptions) {
+export function useVoiceRecorder({ roomId, onDone, maxMs = VOICE_MAX_MS }: UseVoiceRecorderOptions) {
   const supported =
     typeof MediaRecorder !== 'undefined' &&
     Boolean(navigator.mediaDevices?.getUserMedia);
@@ -122,7 +124,7 @@ export function useVoiceRecorder({ roomId, onDone }: UseVoiceRecorderOptions) {
         if (durationMs < VOICE_MIN_MS) {
           void antMessage.info('Tin nhắn thoại quá ngắn.');
         } else {
-          onDoneRef.current(recordedBlob);
+          onDoneRef.current(recordedBlob, Math.min(durationMs, maxMs));
         }
       };
 
@@ -134,7 +136,7 @@ export function useVoiceRecorder({ roomId, onDone }: UseVoiceRecorderOptions) {
       timerRef.current = setInterval(() => {
         const elapsed = Date.now() - startTimeRef.current;
         setElapsedMs(elapsed);
-        if (elapsed >= VOICE_MAX_MS) {
+        if (elapsed >= maxMs) {
           stop();
         }
       }, 200);

@@ -15,6 +15,7 @@ export const WORKSPACE_REGISTRY: {
 }[] = [
   { id: 'messenger', label: 'Tin nhắn', access: { kind: 'open' } },
   { id: 'tasks', label: 'Công việc', access: { kind: 'open' } },
+  { id: 'spaces', label: 'Không gian', access: { kind: 'open' } },
   { id: 'contacts', label: 'Danh bạ', access: { kind: 'open' } },
   { id: 'email', label: 'Email', access: { kind: 'open' } },
   { id: 'docs', label: 'Docs', access: { kind: 'open' } },

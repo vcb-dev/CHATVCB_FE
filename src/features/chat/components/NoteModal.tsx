@@ -14,6 +14,7 @@ type NoteFormValues = { title: string; content: string };
 type Props = {
   open: boolean;
   roomId: string;
+  topicId?: string;
   note: RoomNote | null;
   canEdit: boolean;
   onClose: () => void;
@@ -22,6 +23,7 @@ type Props = {
 export function NoteModal({
   open,
   roomId,
+  topicId,
   note,
   canEdit,
   onClose,
@@ -57,6 +59,7 @@ export function NoteModal({
         await api.createNote(roomId, {
           title: t,
           content,
+          topicId,
         });
         message.success('Đã tạo ghi chú');
       }

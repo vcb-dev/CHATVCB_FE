@@ -1,6 +1,6 @@
-import { AudioOutlined, CloseOutlined, SendOutlined } from '@ant-design/icons';
+import { AudioOutlined, CloseOutlined, FieldTimeOutlined, SendOutlined } from '@ant-design/icons';
 import { Button, Mentions, Tooltip, Typography, type MentionsRef } from 'antd';
-import { useMemo, useRef, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
 import type {
   ChatMessage,
@@ -13,16 +13,21 @@ import type {
 } from '@/types';
 import { ACCEPT_IMAGES } from '@/lib/image';
 import { isImeComposing } from '@/lib/keyboard';
+import { foldText } from '@/lib/text';
 import { canAssignTask } from '@/lib/tasks';
 import { ACCEPT_FILES } from '../utils/attachments';
 import { applyEmoticon, withTrailingEmoticon } from '../utils/emoticons';
+import { expiryLabel, recalledText } from '../utils/expiry';
 import {
+  AGENT_HANDLE,
   buildMentionOptions,
+  composerMentions,
   mentionKind,
   mentionOpen,
   mentionPeople,
   mentionsAllowed,
   startsTag,
+  withMentionNames,
 } from '../utils/mentions';
 import { filesFromClipboard } from '../utils/media';
 import { isDirectRoom } from '../utils/rooms';
@@ -34,6 +39,7 @@ import { AttachButton } from './AttachButton';
 import { ComposerActions } from './ComposerActions';
 import { ComposerToolsMenu } from './ComposerToolsMenu';
 import { MentionOption } from './MentionOption';
+import { MessageExpiryModal } from './MessageExpiryModal';
 import { PendingFiles } from './PendingFiles';
 import { PendingPreviews } from './PendingPreviews';
 import { PhotoThumb } from './PhotoThumb';
@@ -48,6 +54,7 @@ export function Composer(props: {
   online: PresenceUser[];
   disabled: boolean;
   locked?: boolean;
+  topicClosed?: boolean;
   error: string;
   /** Chữ đang gõ (useComposer): gõ phím chỉ vẽ lại ô soạn tin, không vẽ lại cả ChatPage. */
   form: UseFormReturn<ComposerForm>;
@@ -77,8 +84,15 @@ export function Composer(props: {
   /** Người bên kia đã chặn mình: không gửi được tin. */
   blockedMe?: boolean;
   onUnblock?: () => void;
+  /** Hẹn giờ tự hủy đang bật cho các tin gửi sau (giây), null = tắt. */
+  expiresInSec: number | null;
+  onExpiresChange: (seconds: number | null) => void;
+  /** Ảnh chờ gửi duy nhất sẽ đi dạng xem 1 lần. */
+  viewOnce: boolean;
+  onViewOnceChange: (next: boolean) => void;
 }) {
   const { room, form, replyTo, members, pendingImages, pendingFiles } = props;
+  const [expiryOpen, setExpiryOpen] = useState(false);
   const narrow = useMediaQuery('(max-width: 800px)');
   const draft = useWatch({ control: form.control, name: 'text' }) ?? '';
   useTypingSignal({ roomId: room?.id ?? '', draft, emitTyping: props.emitTyping });
@@ -87,19 +101,44 @@ export function Composer(props: {
     onDone: (blob) => void props.onSendVoice(blob),
   });
   const mentionsRef = useRef<MentionsRef>(null);
-  // rc-mentions lọc theo `value` (handle) nên `label` là JSX có avatar vẫn lọc đúng.
-  const mentionOptions = useMemo(() => {
+  // Chọn người thì rc-mentions chèn `@` + `value`: với thành viên phòng `value` là tên (biệt danh trong nhóm,
+  // không có thì họ tên; trùng tên thì kèm handle), lúc gửi useComposer đổi lại về `@handle`.
+  const { mentionOptions, mentionSearch } = useMemo(() => {
     const people = mentionPeople(members, props.online);
-    return buildMentionOptions(members, props.online, props.userId, room).map((option) => ({
-      value: option.value,
-      label: (
-        <MentionOption
-          label={option.label}
-          kind={mentionKind(option.value, room)}
-          person={people.get(option.value)}
-        />
-      ),
-    }));
+    const labels = new Map(composerMentions(members).map((item) => [item.handle, item.label]));
+    const search = new Map<string, string>();
+    const rows = buildMentionOptions(members, props.online, props.userId, room).map((option) => {
+      const kind = mentionKind(option.value, room);
+      const person = people.get(option.value);
+      const value = (kind === 'person' && labels.get(option.value.toLowerCase())) || option.value;
+      // Như Zalo: dòng người chỉ có tên; @all và trợ lý AI ghi mô tả kèm `· @từ khoá`
+      const shown =
+        kind === 'person'
+          ? { label: person?.name || value, hint: undefined }
+          : {
+              label: kind === 'all' ? 'Báo cho cả nhóm' : option.value === AGENT_HANDLE ? 'Trợ lý AI' : 'Trợ lý AI của nhóm',
+              hint: `@${option.value}`,
+            };
+      // Gõ `@` rồi tên, biệt danh hay handle đều ra người cần tag (không phân biệt dấu); `option.label` có sẵn handle
+      search.set(value, foldText(`${value} ${option.label} ${shown.label}`));
+      return {
+        kind,
+        name: shown.label,
+        option: {
+          key: option.value,
+          value,
+          label: <MentionOption label={shown.label} hint={shown.hint} kind={kind} person={person} />,
+        },
+      };
+    });
+    // @all đầu, rồi người theo tên đang hiện (biệt danh có thể khác thứ tự họ tên BE xếp), trợ lý AI cuối
+    const persons = rows.filter((row) => row.kind === 'person').sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    const options = [
+      ...rows.filter((row) => row.kind === 'all'),
+      ...persons,
+      ...rows.filter((row) => row.kind === 'agent'),
+    ].map((row) => row.option);
+    return { mentionOptions: options, mentionSearch: search };
   }, [members, props.online, room, props.userId]);
   const hasContent = Boolean(draft.trim() || pendingImages.length || pendingFiles.length);
   // Khổ điện thoại: Ảnh và Tệp vào menu "+" (5 nút 36px chừa ô nhập chưa tới 150px trên màn 375px)
@@ -126,6 +165,8 @@ export function Composer(props: {
       onCard={props.onCard}
       onPickImages={packedPickers ? () => imageInputRef.current?.click() : undefined}
       onPickFiles={packedPickers ? () => fileInputRef.current?.click() : undefined}
+      onExpiry={props.locked ? undefined : () => setExpiryOpen(true)}
+      expiryOn={Boolean(props.expiresInSec)}
     />
   );
   const canSend = props.editing
@@ -241,10 +282,11 @@ export function Composer(props: {
             <strong>Trả lời {replyTo.authorName}</strong>
             <span>
               {replyTo.recalled
-                ? 'Tin nhắn đã được thu hồi'
-                : replyTo.content ||
+                ? recalledText(replyTo)
+                : withMentionNames(replyTo.content, replyTo.mentionNames) ||
                   (replyTo.fileName ? `[Tệp] ${replyTo.fileName}` : '') ||
-                  (replyTo.imageUrl ? '[Ảnh]' : '')}
+                  (replyTo.imageUrl ? '[Ảnh]' : '') ||
+                  (replyTo.viewOnce ? '[Ảnh xem 1 lần]' : '')}
             </span>
           </div>
           <Button
@@ -262,16 +304,47 @@ export function Composer(props: {
       ) : null}
       {props.editing ? null : (
         <>
-          <PendingPreviews items={pendingImages} onRemove={props.onRemoveImage} />
+          <PendingPreviews
+            items={pendingImages}
+            onRemove={props.onRemoveImage}
+            viewOnce={props.viewOnce}
+            onToggleViewOnce={() => props.onViewOnceChange(!props.viewOnce)}
+          />
           <PendingFiles items={pendingFiles} onRemove={props.onRemoveDoc} />
         </>
       )}
+      {props.expiresInSec && !props.editing && !props.locked ? (
+        <div className="reply-bar expiry-bar">
+          <button type="button" className="expiry-bar-text" onClick={() => setExpiryOpen(true)}>
+            <strong>
+              <FieldTimeOutlined /> Tin nhắn tự hủy
+            </strong>
+            <span>Tin gửi đi sẽ tự hủy sau {expiryLabel(props.expiresInSec)}</span>
+          </button>
+          <Button
+            type="text"
+            size="small"
+            icon={<CloseOutlined />}
+            aria-label="Tắt tin nhắn tự hủy"
+            onClick={() => props.onExpiresChange(null)}
+          />
+        </div>
+      ) : null}
+      <MessageExpiryModal
+        open={expiryOpen}
+        value={props.expiresInSec}
+        onPick={(seconds) => {
+          props.onExpiresChange(seconds);
+          setExpiryOpen(false);
+        }}
+        onCancel={() => setExpiryOpen(false)}
+      />
       <div className="composer-pill">
         {props.locked ? (
           <>
             {toolsMenu}
             <div className="composer-locked">
-              Chỉ trưởng nhóm và phó nhóm được gửi tin trong nhóm này.
+              {props.topicClosed ? 'Chủ đề đã đóng.' : 'Chỉ trưởng nhóm và phó nhóm được gửi tin trong nhóm này.'}
             </div>
           </>
         ) : props.blockedByMe ? (
@@ -308,9 +381,11 @@ export function Composer(props: {
                   onKeyDown={handleKey}
                   autoSize={{ minRows: 1, maxRows: 5 }}
                   options={mentionOptions}
+                  filterOption={(input, option) => (mentionSearch.get(option.value ?? '') ?? '').includes(foldText(input))}
                   prefix="@"
                   placement="top"
                   getPopupContainer={() => document.body}
+                  classNames={{ popup: 'mention-popup' }}
                   styles={{ popup: { zIndex: 2000 } }}
                   placeholder={
                     // autoSize đo cả placeholder khi ô trống: câu dài ở khổ hẹp làm ô cao 3–4 dòng

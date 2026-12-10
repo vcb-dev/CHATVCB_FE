@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useMemo } from 'react';
 import { parseRichText } from '../utils/format';
-import { AGENT_HANDLE, splitMentions } from '../utils/mentions';
+import { AGENT_HANDLE, mentionLabel, splitMentions, type MentionNames } from '../utils/mentions';
 import { inviteTokenOf } from '../utils/invite';
 import type { RichInline } from '@/types';
 
@@ -9,6 +9,7 @@ function renderInline(
   myHandle: string,
   mentions: boolean,
   key: string | number,
+  names?: MentionNames,
 ): ReactNode {
   switch (node.type) {
     case 'text': {
@@ -25,10 +26,13 @@ function renderInline(
               return part;
             }
             const mine = handle === myHandle.toLowerCase();
+            // `@sale2` hiện thành `@Tên` (biệt danh trong nhóm, không có thì họ tên); dấu câu sau tag để ngoài
+            const named = mentionLabel(part, names);
             return (
-              <span key={`${part}-${index}`} className={mine ? 'mention mention-me' : 'mention'}>
-                {part}
-              </span>
+              <Fragment key={`${part}-${index}`}>
+                <span className={mine ? 'mention mention-me' : 'mention'}>{named ? named.label : part}</span>
+                {named?.rest}
+              </Fragment>
             );
           })}
         </Fragment>
@@ -37,19 +41,19 @@ function renderInline(
     case 'bold':
       return (
         <strong key={key}>
-          {node.children.map((child, idx) => renderInline(child, myHandle, mentions, idx))}
+          {node.children.map((child, idx) => renderInline(child, myHandle, mentions, idx, names))}
         </strong>
       );
     case 'italic':
       return (
         <em key={key}>
-          {node.children.map((child, idx) => renderInline(child, myHandle, mentions, idx))}
+          {node.children.map((child, idx) => renderInline(child, myHandle, mentions, idx, names))}
         </em>
       );
     case 'strike':
       return (
         <s key={key}>
-          {node.children.map((child, idx) => renderInline(child, myHandle, mentions, idx))}
+          {node.children.map((child, idx) => renderInline(child, myHandle, mentions, idx, names))}
         </s>
       );
     case 'code':
@@ -87,10 +91,13 @@ export function RichText({
   text,
   myHandle,
   mentionsEnabled = true,
+  mentionNames,
 }: {
   text: string;
   myHandle: string;
   mentionsEnabled?: boolean;
+  /** handle → tên hiện của tag (ChatMessage.mentionNames) */
+  mentionNames?: MentionNames;
 }) {
   const blocks = useMemo(() => parseRichText(text), [text]);
 
@@ -103,7 +110,7 @@ export function RichText({
               {block.lines.map((line, lineIdx) => (
                 <Fragment key={lineIdx}>
                   {lineIdx > 0 ? <br /> : null}
-                  {line.map((item, itemIdx) => renderInline(item, myHandle, mentionsEnabled, itemIdx))}
+                  {line.map((item, itemIdx) => renderInline(item, myHandle, mentionsEnabled, itemIdx, mentionNames))}
                 </Fragment>
               ))}
             </p>
@@ -122,7 +129,7 @@ export function RichText({
             <ListTag key={idx} className="rt-list">
               {block.items.map((item, itemIdx) => (
                 <li key={itemIdx}>
-                  {item.map((inline, inlineIdx) => renderInline(inline, myHandle, mentionsEnabled, inlineIdx))}
+                  {item.map((inline, inlineIdx) => renderInline(inline, myHandle, mentionsEnabled, inlineIdx, mentionNames))}
                 </li>
               ))}
             </ListTag>

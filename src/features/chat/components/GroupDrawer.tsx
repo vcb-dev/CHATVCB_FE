@@ -12,6 +12,8 @@ import {
   ProfileOutlined,
   PushpinOutlined,
   SettingOutlined,
+  StarFilled,
+  StarOutlined,
   StopOutlined,
   TeamOutlined,
   UsergroupAddOutlined,
@@ -25,8 +27,10 @@ import { CopyableImage } from '@/components/CopyableImage';
 import { UserAvatar } from '@/components/UserAvatar';
 import { avatarCoverGradient } from '@/lib/avatar';
 import { compressImage } from '@/lib/image';
+import { useCloseFriendActions, useIsCloseFriend } from '../hooks/useCloseFriends';
 import type { useRoomPrefs } from '../hooks/useRoomPrefs';
 import { mergePhotos } from '../utils/media';
+import { withMentionNames } from '../utils/mentions';
 import { ownImageSrc, photoThumbSrc } from '../utils/messageStore';
 import { PhotoThumb } from './PhotoThumb';
 import { requestNotifyPermission } from '@/lib/notify';
@@ -146,6 +150,9 @@ export function GroupDrawer({
 
   const isCloud = room?.isCloud ?? false;
   const isGroup = !isCloud && (room?.type === 'group' || room?.kind === 'group');
+  const closeFriendPeerId = !isGroup && !isCloud ? room?.peerUserId : undefined;
+  const isCloseFriend = useIsCloseFriend(closeFriendPeerId);
+  const closeFriendActions = useCloseFriendActions();
   const reportsQuery = useQuery({
     queryKey: queryKeys.reportTemplates(roomKey),
     queryFn: () => api.listReportTemplates(roomKey),
@@ -445,6 +452,22 @@ export function GroupDrawer({
                 </span>
               </button>
 
+              {closeFriendPeerId ? (
+                <button
+                  type="button"
+                  className="info-action"
+                  onClick={() =>
+                    void closeFriendActions.toggle(
+                      { id: closeFriendPeerId, name: room.title || room.name, avatarUrl: room.avatarUrl ?? '' },
+                      isCloseFriend,
+                    )
+                  }
+                >
+                  <span className="info-action-btn">{isCloseFriend ? <StarFilled /> : <StarOutlined />}</span>
+                  <span className="info-action-label">{isCloseFriend ? 'Bỏ bạn thân' : 'Bạn thân'}</span>
+                </button>
+              ) : null}
+
               {!isGroup && !isCloud && room.peerUserId ? (
                 <button
                   type="button"
@@ -653,7 +676,7 @@ export function GroupDrawer({
                       </span>
                       <span className="group-member-info">
                         <strong>{item.authorName}</strong>
-                        <small>{item.content || (item.imageUrl ? '[Ảnh]' : 'Tin đã ghim')}</small>
+                        <small>{withMentionNames(item.content, item.mentionNames) || (item.imageUrl ? '[Ảnh]' : 'Tin đã ghim')}</small>
                       </span>
                     </button>
                   ))}

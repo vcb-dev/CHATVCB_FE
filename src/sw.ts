@@ -4,15 +4,18 @@
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import type { PushCallAction, PushPayload } from './lib/pushPayload';
+import { TOPIC_GENERAL_KEY, TOPIC_PARAM } from './lib/topicConstants';
 import {
   ANSWER_CALL_MESSAGE,
   ANSWER_CALL_PARAM,
   CALL_ANSWER_ACTION,
   CALL_DECLINE_ACTION,
   OPEN_ROOM_MESSAGE,
+  OPEN_SPACE_ISSUE_MESSAGE,
   PUSH_BADGE,
   PUSH_ICON,
 } from './lib/pwaConstants';
+import { ISSUE_PARAM, SPACE_PARAM, SPACES_WORKSPACE, WORKSPACE_PARAM } from './lib/spacesConstants';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -32,7 +35,12 @@ type FullNotificationOptions = NotificationOptions & {
   actions?: { action: string; title: string }[];
 };
 
-type NotificationData = { roomId?: string | null; call?: PushCallAction | null } | null;
+type NotificationData = {
+  roomId?: string | null;
+  topicId?: string | null;
+  call?: PushCallAction | null;
+  space?: PushPayload['space'] | null;
+} | null;
 
 // Chỉ vỏ app (JS/CSS/HTML/font/icon); dữ liệu luôn lấy từ mạng
 precacheAndRoute(self.__WB_MANIFEST);
@@ -77,7 +85,12 @@ self.addEventListener('push', (event) => {
     icon: PUSH_ICON,
     badge: PUSH_BADGE,
     requireInteraction: Boolean(data.requireInteraction),
-    data: { roomId: data.roomId ?? null, call: data.call ?? null } satisfies NotificationData,
+    data: {
+      roomId: data.roomId ?? null,
+      topicId: data.topicId,
+      call: data.call ?? null,
+      space: data.space ?? null,
+    } satisfies NotificationData,
     actions: data.call
       ? [
           { action: CALL_ANSWER_ACTION, title: 'Nghe' },
@@ -113,7 +126,9 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data as NotificationData;
   const roomId = data?.roomId ?? '';
+  const topicId = data?.topicId;
   const call = data?.call ?? null;
+  const space = data?.space ?? null;
   if (call && event.action === CALL_DECLINE_ACTION) {
     event.waitUntil(declineCall(call));
     return;
@@ -126,11 +141,24 @@ self.addEventListener('notificationclick', (event) => {
       if (open) {
         await open.focus();
         if (roomId) {
-          open.postMessage({ type: OPEN_ROOM_MESSAGE, roomId });
+          open.postMessage({ type: OPEN_ROOM_MESSAGE, roomId, topicId });
         }
         if (answerId) {
           open.postMessage({ type: ANSWER_CALL_MESSAGE, callId: answerId });
         }
+        if (space) {
+          open.postMessage({ type: OPEN_SPACE_ISSUE_MESSAGE, spaceId: space.spaceId, issueId: space.issueId });
+        }
+        return;
+      }
+      // Spaces assignment with the app closed: SpacesPage reads ?space=&issue= on load
+      if (space) {
+        const spaceParams = new URLSearchParams({
+          [WORKSPACE_PARAM]: SPACES_WORKSPACE,
+          [SPACE_PARAM]: space.spaceId,
+          [ISSUE_PARAM]: space.issueId,
+        });
+        await self.clients.openWindow(`/?${spaceParams.toString()}`);
         return;
       }
       // App đã đóng: mở lại với ?room= để ChatPage mở đúng hội thoại sau khi tải danh sách phòng,
@@ -138,6 +166,7 @@ self.addEventListener('notificationclick', (event) => {
       const params = new URLSearchParams();
       if (roomId) {
         params.set('room', roomId);
+        if (topicId !== undefined) params.set(TOPIC_PARAM, topicId ?? TOPIC_GENERAL_KEY);
       }
       if (answerId) {
         params.set(ANSWER_CALL_PARAM, answerId);

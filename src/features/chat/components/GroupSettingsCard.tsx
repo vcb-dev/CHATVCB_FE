@@ -16,6 +16,7 @@ const SETTING_ITEMS: { key: keyof GroupSettings; label: string }[] = [
   { key: 'adminOnlyTask', label: 'Chỉ trưởng/phó nhóm được giao việc' },
   { key: 'adminOnlyInfo', label: 'Chỉ trưởng/phó nhóm được đổi tên, ảnh nhóm' },
   { key: 'joinApproval', label: 'Duyệt thành viên mới' },
+  { key: 'isForum', label: 'Chủ đề' },
 ];
 
 export function GroupSettingsCard({ room, onRoomUpdated }: Props) {
@@ -31,6 +32,7 @@ export function GroupSettingsCard({ room, onRoomUpdated }: Props) {
     adminOnlyTask: room.settings?.adminOnlyTask ?? true,
     adminOnlyInfo: room.settings?.adminOnlyInfo ?? false,
     joinApproval: room.settings?.joinApproval ?? false,
+    isForum: room.isForum ?? room.settings?.isForum ?? false,
   };
 
   const handleToggle = async (key: keyof GroupSettings, on: boolean) => {
@@ -42,7 +44,7 @@ export function GroupSettingsCard({ room, onRoomUpdated }: Props) {
         [key]: on,
       },
     };
-    onRoomUpdated(nextRoom);
+    if (key !== 'isForum') onRoomUpdated(nextRoom);
     setLoadingKey(key);
 
     try {

@@ -88,6 +88,14 @@ export function useRoomList({
   }
 
   async function openRoom(nextRoom: Room) {
+    if (nextRoom.kind === 'group' && nextRoom.isForum === undefined) {
+      try {
+        nextRoom = await api.room(nextRoom.id);
+      } catch (err) {
+        antMessage.error(err instanceof Error ? err.message : 'Không mở được phòng.');
+        return;
+      }
+    }
     if (nextRoom.hidden) {
       try {
         await api.updateRoomPrefs(nextRoom.id, { hidden: false });
@@ -97,7 +105,11 @@ export function useRoomList({
       }
     }
     unreadOnOpenRef.current = { roomId: nextRoom.id, count: nextRoom.unreadCount ?? 0 };
-    setRooms((prev) => upsertRoom(prev, { ...nextRoom, hidden: false }));
+    setRooms((prev) => upsertRoom(prev, {
+      ...nextRoom,
+      hidden: false,
+      ...(nextRoom.isForum ? { markedUnread: false } : {}),
+    }));
     setRoomId(nextRoom.id);
     onRoomOpened?.(nextRoom.id);
   }
@@ -110,9 +122,12 @@ export function useRoomList({
       onRoomOpened?.(next.id);
       // Xóa luôn dấu @ và "đánh dấu chưa đọc", không chờ markRead trả về
       setRooms((current) =>
-        current.map((r) =>
-          r.id === next.id ? { ...r, unreadCount: 0, mentioned: false, markedUnread: false } : r,
-        ),
+        current.map((r) => {
+          if (r.id !== next.id) return r;
+          return r.isForum
+            ? { ...r, markedUnread: false }
+            : { ...r, unreadCount: 0, mentioned: false, markedUnread: false };
+        }),
       );
     },
     [setRooms, onRoomOpened],

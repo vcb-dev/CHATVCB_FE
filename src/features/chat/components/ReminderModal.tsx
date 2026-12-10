@@ -11,6 +11,7 @@ import { fromLocalInput, toLocalInput } from '../utils/datetime';
 type Props = {
   open: boolean;
   roomId: string;
+  topicId?: string;
   reminder: Reminder | null;
   onClose: () => void;
 };
@@ -30,6 +31,7 @@ const REPEAT_OPTIONS = [
 export function ReminderModal({
   open,
   roomId,
+  topicId,
   reminder,
   onClose,
 }: Props) {
@@ -83,6 +85,7 @@ export function ReminderModal({
           title: t,
           remindAt: isoTime,
           repeat,
+          topicId,
         });
         message.success('Đã tạo nhắc hẹn');
       }

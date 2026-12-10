@@ -76,6 +76,113 @@ export function splitMentions(text: string) {
   return parts;
 }
 
+/** handle (chữ thường) → tên hiện của tag: biệt danh trong nhóm, không có thì họ tên (BE gửi kèm tin: `mentionNames`). */
+export type MentionNames = Record<string, string>;
+
+/** `@sale2.` → `{ label: '@Hùng', rest: '.' }`: BE bỏ `._-` cuối khi so handle nên phần đuôi để ngoài tên. Không biết tên thì null. */
+export function mentionLabel(tag: string, names?: MentionNames | null): { label: string; rest: string } | null {
+  const raw = tag.slice(1);
+  const handle = raw.replace(/[._-]+$/, '');
+  const name = names?.[handle.toLowerCase()];
+  return name ? { label: `@${name}`, rest: raw.slice(handle.length) } : null;
+}
+
+/** Đổi `@handle` trong chữ thường thành `@Tên` (xem trước, thông báo, trích dẫn, sao chép); handle lạ giữ nguyên. */
+export function withMentionNames(text: string, names?: MentionNames | null): string {
+  if (!names || !text.includes('@')) {
+    return text;
+  }
+  return splitMentions(text)
+    .map((part, index) => {
+      const hit = index % 2 === 1 ? mentionLabel(part, names) : null;
+      return hit ? hit.label + hit.rest : part;
+    })
+    .join('');
+}
+
+/** `mentionNames` cho tin vừa gõ (tin tạm hiện `@Tên` ngay, không chờ BE): chỉ các handle có trong `text`. */
+export function mentionNamesOf(text: string, members: RoomMember[]): MentionNames {
+  const names: MentionNames = {};
+  if (!text.includes('@')) {
+    return names;
+  }
+  const byHandle = new Map(members.map((member) => [member.handle.toLowerCase(), (member.displayName || member.name || '').trim()]));
+  splitMentions(text).forEach((part, index) => {
+    const handle = index % 2 === 1 ? part.slice(1).replace(/[._-]+$/, '').toLowerCase() : '';
+    const name = handle ? byHandle.get(handle) : '';
+    if (name) {
+      names[handle] = name;
+    }
+  });
+  return names;
+}
+
+/** Một người tag được trong ô soạn: tên chèn vào ô (`label`) và handle lưu thật trong tin. */
+export type ComposerMention = { handle: string; label: string };
+
+/**
+ * Tên chèn vào ô soạn khi tag: biệt danh trong nhóm, không có thì họ tên. Hai người trùng tên thì thêm
+ * handle (`Hùng (sale2)`), không thì lúc gửi không biết tag ai.
+ */
+export function composerMentions(members: RoomMember[]): ComposerMention[] {
+  const base = members
+    .filter((member) => member.handle)
+    .map((member) => ({
+      handle: member.handle.toLowerCase(),
+      label: (member.displayName || member.name || '').trim() || member.handle,
+    }));
+  const count = new Map<string, number>();
+  for (const item of base) {
+    count.set(item.label, (count.get(item.label) ?? 0) + 1);
+  }
+  return base.map((item) => ((count.get(item.label) ?? 0) > 1 ? { ...item, label: `${item.label} (${item.handle})` } : item));
+}
+
+const NAME_CHAR = /[\p{L}\p{N}]/u;
+
+/** Sau tên phải là hết chuỗi, khoảng trắng hay dấu câu; không phải chữ cái, cũng không phải `.x` (`@An` không ăn vào `@An.nguyen`). */
+function endsName(text: string, at: number) {
+  const next = text.charAt(at);
+  if (!next) {
+    return true;
+  }
+  if (NAME_CHAR.test(next)) {
+    return false;
+  }
+  return !(/[._-]/.test(next) && HANDLE_CHAR.test(text.charAt(at + 1)));
+}
+
+/** `@Hùng Kế Toán họp nhé` → `@sale2 họp nhé` trước khi gửi / lưu sửa: BE, thông báo và app mobile chỉ hiểu `@handle`. */
+export function namesToHandles(text: string, mentions: ComposerMention[]): string {
+  if (!mentions.length || !text.includes('@')) {
+    return text;
+  }
+  // Tên dài trước: có cả "Hùng" lẫn "Hùng Kế Toán" thì `@Hùng Kế Toán` phải khớp người sau
+  const byLength = [...mentions].sort((a, b) => b.label.length - a.label.length);
+  let out = '';
+  let index = 0;
+  while (index < text.length) {
+    if (text[index] === '@' && startsTag(text, index)) {
+      const hit = byLength.find(
+        (item) => text.startsWith(item.label, index + 1) && endsName(text, index + 1 + item.label.length),
+      );
+      if (hit) {
+        out += `@${hit.handle}`;
+        index += 1 + hit.label.length;
+        continue;
+      }
+    }
+    out += text[index];
+    index += 1;
+  }
+  return out;
+}
+
+/** Ngược lại khi mở sửa tin: `@sale2` → `@Hùng Kế Toán` trong ô soạn. */
+export function handlesToNames(text: string, mentions: ComposerMention[]): string {
+  return withMentionNames(text, Object.fromEntries(mentions.map((item) => [item.handle, item.label])));
+}
+
 const ALL_HANDLE = 'all';
 
 export const AGENT_HANDLE = 'agent';

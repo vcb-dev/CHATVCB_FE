@@ -12,11 +12,18 @@ import type { ChatMessage, PendingImage, RichPayload } from '@/types';
 /** Một tin cần gửi; ảnh: 1 tấm là tin ảnh, từ 2 tấm là album. */
 export type SendInput = {
   content: string;
+  topicId?: string;
   replyTo?: ChatMessage | null;
   rich?: RichPayload;
   images?: PendingImage[];
   gifUrl?: string;
   file?: { blob: Blob; name: string; voice?: boolean };
+  /** Tự hủy sau bấy nhiêu giây kể từ lúc gửi (MESSAGE_EXPIRY_OPTIONS). */
+  expiresInSec?: number;
+  /** Gửi ảnh duy nhất của tin dưới dạng xem 1 lần. */
+  viewOnce?: boolean;
+  /** Tên người được tag (handle → biệt danh / họ tên) để tin tạm hiện `@Tên` ngay; không gửi lên BE. */
+  mentionNames?: Record<string, string>;
 };
 
 /** Id ảnh/tệp đã tải lên của một tin, để "Thử lại" không tải lại phần đã lên. */

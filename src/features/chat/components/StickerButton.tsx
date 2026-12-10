@@ -93,7 +93,7 @@ export function StickerPanel({
   onEmoji: (emoji: string) => void;
   onSticker?: (emoji: string) => void;
   onPackSticker?: (id: string) => void;
-  onGif: (url: string) => void;
+  onGif?: (url: string) => void;
   initialTab?: Tab;
   className?: string;
 }) {
@@ -132,9 +132,11 @@ export function StickerPanel({
             Sticker
           </button>
         ) : null}
-        <button type="button" className={tab === 'gif' ? 'active' : ''} onClick={() => setTab('gif')}>
-          <GifOutlined /> GIF
-        </button>
+        {onGif ? (
+          <button type="button" className={tab === 'gif' ? 'active' : ''} onClick={() => setTab('gif')}>
+            <GifOutlined /> GIF
+          </button>
+        ) : null}
         <button type="button" className="sticker-close" onClick={onClose} aria-label="Đóng">
           <CloseOutlined />
         </button>
@@ -182,7 +184,7 @@ export function StickerPanel({
                   key={item.id}
                   type="button"
                   title={item.name}
-                  onClick={() => onGif(item.url)}
+                  onClick={() => onGif?.(item.url)}
                 >
                   <img
                     src={item.local ? fileSrc(item.preview) : item.preview}

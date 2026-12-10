@@ -6,6 +6,7 @@ import { copyImage, copyText } from '@/lib/clipboard';
 import { saveImages } from '@/lib/saveImage';
 import type { ChatMessage } from '@/types';
 import { forwardMessage } from '../utils/forward';
+import { withMentionNames } from '../utils/mentions';
 
 export function useMessageActions({
   roomId,
@@ -75,7 +76,8 @@ export function useMessageActions({
     if (key === 'copy' || key === 'copyImage') {
       try {
         if (key === 'copy') {
-          await copyText(message.content);
+          // Chép như đang thấy: `@Tên` thay cho `@handle`
+          await copyText(withMentionNames(message.content, message.mentionNames));
         } else if (message.imageUrl) {
           await copyImage(fileSrc(message.imageUrl));
         }

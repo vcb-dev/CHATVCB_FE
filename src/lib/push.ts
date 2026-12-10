@@ -107,11 +107,10 @@ export async function syncPushSubscription() {
 }
 
 /**
- * Tắt thông báo hoặc đăng xuất: gỡ khỏi BE trước (cần phiên còn sống) để người sau dùng máy không nhận tin của mình.
- * Session already expired or revoked: pass `server: false`. BE stops pushing to a dead session by itself, and
- * calling it would hit 401 and fire `chatvcb:unauthorized` again.
+ * Tắt thông báo hoặc bấm Đăng xuất: gỡ khỏi BE trước (cần phiên còn sống) để người sau dùng máy không nhận tin của mình.
+ * Not called when the session merely expires: BE stops pushing to a dead session by itself (see App.tsx).
  */
-export async function dropPushSubscription(options: { server?: boolean } = {}) {
+export async function dropPushSubscription() {
   setEndpoint(null);
   if (!pushSupported()) {
     return;
@@ -122,9 +121,7 @@ export async function dropPushSubscription(options: { server?: boolean } = {}) {
     if (!subscription) {
       return;
     }
-    if (options.server !== false) {
-      await api.pushUnsubscribe(subscription.endpoint).catch(() => undefined);
-    }
+    await api.pushUnsubscribe(subscription.endpoint).catch(() => undefined);
     await subscription.unsubscribe();
   } catch {
     // Trình duyệt từ chối huỷ: BE vẫn tự dọn khi dịch vụ push trả 404/410

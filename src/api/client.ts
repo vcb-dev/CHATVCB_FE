@@ -10,7 +10,21 @@ import type {
   UserManagerLink,
 } from "@/features/user-managers/types";
 import type {
+  SpaceColumn,
+  SpaceDepartment,
+  SpaceDetail,
+  SpaceInput,
+  SpaceIssue,
+  SpaceIssueInput,
+  SpaceIssuePatch,
+  SpaceKind,
+  SpaceMoveInput,
+  SpaceRole,
+  SpaceSummary,
+} from "@/features/spaces/types";
+import type {
   BlockedUser,
+  CloseFriend,
   ChatDocPage,
   ChatDocQuery,
   ChatFile,
@@ -72,6 +86,8 @@ import type {
   RoomNote,
   RoomPrefs,
   RoomRead,
+  RoomTopic,
+  RoomTopicSummary,
   RoomSearch,
   RoomsPage,
   ShareRole,
@@ -284,15 +300,18 @@ export const api = {
     );
     return Array.isArray(res) ? res : (res?.data ?? []);
   },
-  async messages(roomId: string, cursor?: string): Promise<MessagesPage> {
-    const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  async messages(roomId: string, cursor?: string, topicKey?: string): Promise<MessagesPage> {
+    const params = new URLSearchParams();
+    if (cursor) params.set("cursor", cursor);
+    if (topicKey) params.set("topicId", topicKey);
+    const qs = params.toString();
     const res = await request<
       | ChatMessage[]
       | {
           data: ChatMessage[];
           meta?: { hasMore: boolean; nextCursor: string | null };
         }
-    >(`/rooms/${roomId}/messages${q}`);
+    >(`/rooms/${roomId}/messages${qs ? `?${qs}` : ""}`);
     if (Array.isArray(res)) {
       return { data: res, meta: { hasMore: false, nextCursor: null } };
     }
@@ -314,6 +333,7 @@ export const api = {
     if (params.from) sp.set("from", params.from);
     if (params.to) sp.set("to", params.to);
     if (params.cursor) sp.set("cursor", params.cursor);
+    if (params.topicId) sp.set("topicId", params.topicId);
     const qs = sp.toString();
     return request<MessagesPage>(
       `/rooms/${roomId}/messages/search${qs ? `?${qs}` : ""}`,
@@ -329,6 +349,7 @@ export const api = {
     rich?: RichPayload,
     clientId?: string,
     signal?: AbortSignal,
+    options?: { expiresInSec?: number; viewOnce?: boolean; topicId?: string },
   ) {
     return request<ChatMessage>(`/rooms/${roomId}/messages`, {
       method: "POST",
@@ -341,7 +362,16 @@ export const api = {
         imageIds,
         rich,
         clientId,
+        expiresInSec: options?.expiresInSec,
+        viewOnce: options?.viewOnce,
+        topicId: options?.topicId,
       }),
+    });
+  },
+  /** Mở ảnh xem 1 lần: BE trả URL đúng một lần cho mỗi người nhận (lần sau lỗi 410). */
+  openViewOnce(roomId: string, messageId: string) {
+    return request<{ url: string }>(`/rooms/${roomId}/messages/${messageId}/view-once`, {
+      method: "POST",
     });
   },
   reactMessage(roomId: string, messageId: string, emoji: string) {
@@ -413,6 +443,10 @@ export const api = {
   blockedUsers() {
     return request<BlockedUser[]>('/users/blocked');
   },
+  /** Id những người chung ít nhất một nhóm với mình. */
+  groupMates() {
+    return request<string[]>('/users/group-mates');
+  },
   lastSeen() {
     return request<LastSeenMap>('/users/last-seen');
   },
@@ -473,6 +507,21 @@ export const api = {
     patch: Partial<GroupSettings>,
   ): Promise<Room> {
     return request<Room>(`/rooms/${roomId}/permissions`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+  },
+  topics(roomId: string) {
+    return request<RoomTopic[]>(`/rooms/${roomId}/topics`);
+  },
+  createTopic(roomId: string, input: { title: string; iconEmoji?: string }) {
+    return request<RoomTopicSummary>(`/rooms/${roomId}/topics`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  updateTopic(roomId: string, topicId: string, patch: { title?: string; iconEmoji?: string; closed?: boolean }) {
+    return request<RoomTopicSummary>(`/rooms/${roomId}/topics/${topicId}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
     });
@@ -614,8 +663,9 @@ export const api = {
   links(roomId: string) {
     return request<RoomLink[]>(`/rooms/${roomId}/links`);
   },
-  pins(roomId: string) {
-    return request<ChatMessage[]>(`/rooms/${roomId}/pins`);
+  pins(roomId: string, topicKey?: string) {
+    const query = topicKey ? `?topicId=${encodeURIComponent(topicKey)}` : "";
+    return request<ChatMessage[]>(`/rooms/${roomId}/pins${query}`);
   },
   pinMessage(roomId: string, messageId: string, pinned: boolean) {
     return request<ChatMessage>(`/rooms/${roomId}/messages/${messageId}/pin`, {
@@ -648,8 +698,9 @@ export const api = {
   gallery(roomId: string) {
     return request<GalleryImage[]>(`/rooms/${roomId}/images`);
   },
-  reads(roomId: string) {
-    return request<RoomRead[]>(`/rooms/${roomId}/reads`);
+  reads(roomId: string, topicKey?: string) {
+    const query = topicKey ? `?topicId=${encodeURIComponent(topicKey)}` : "";
+    return request<RoomRead[]>(`/rooms/${roomId}/reads${query}`);
   },
   markRead(roomId: string, messageId: string) {
     return request<RoomRead[]>(`/rooms/${roomId}/read`, {
@@ -1208,6 +1259,7 @@ export const api = {
       multiple: boolean;
       allowAddOptions: boolean;
       closesAt?: string;
+      topicId?: string;
     },
   ) {
     return request<ChatMessage>(`/rooms/${roomId}/polls`, {
@@ -1291,6 +1343,7 @@ export const api = {
       notes?: string;
       dueAt?: string;
       repeat?: { frequency: TaskFrequency; endsAt?: string };
+      topicId?: string;
     },
   ) {
     return request<ChatMessage>(`/rooms/${roomId}/tasks`, {
@@ -1336,7 +1389,7 @@ export const api = {
   },
   createReminder(
     roomId: string,
-    input: { title: string; remindAt: string; repeat: string },
+    input: { title: string; remindAt: string; repeat: string; topicId?: string },
   ) {
     return request<Reminder>(`/rooms/${roomId}/reminders`, {
       method: "POST",
@@ -1361,7 +1414,7 @@ export const api = {
   notes(roomId: string) {
     return request<RoomNote[]>(`/rooms/${roomId}/notes`);
   },
-  createNote(roomId: string, input: { title: string; content: string }) {
+  createNote(roomId: string, input: { title: string; content: string; topicId?: string }) {
     return request<RoomNote>(`/rooms/${roomId}/notes`, {
       method: "POST",
       body: JSON.stringify(input),
@@ -1386,14 +1439,32 @@ export const api = {
   userNotes() {
     return request<UserNote[]>("/user-notes");
   },
-  saveMyNote(input: { text: string; gifUrl?: string }) {
+  saveMyNote(input: { text: string; gifUrl?: string; closeFriendsOnly?: boolean }) {
     return request<UserNote>("/user-notes/me", {
       method: "PUT",
       body: JSON.stringify(input),
     });
   },
+  /** Voice note (+ optional short text); replaces the current note like saveMyNote. */
+  postVoiceNote(blob: Blob, text: string, closeFriendsOnly = false) {
+    const form = new FormData();
+    form.append("file", blob, blob.type.includes("mp4") ? "note.m4a" : blob.type.includes("ogg") ? "note.ogg" : "note.webm");
+    form.append("text", text);
+    form.append("closeFriendsOnly", String(closeFriendsOnly));
+    return uploadForm<UserNote>("/user-notes/me/voice", form);
+  },
   deleteMyNote() {
     return request<void>("/user-notes/me", { method: "DELETE" });
+  },
+  /** My close friends (private one-way list), by name. */
+  closeFriends() {
+    return request<CloseFriend[]>("/user-notes/close-friends");
+  },
+  addCloseFriend(userId: string) {
+    return request<void>(`/user-notes/close-friends/${userId}`, { method: "PUT" });
+  },
+  removeCloseFriend(userId: string) {
+    return request<void>(`/user-notes/close-friends/${userId}`, { method: "DELETE" });
   },
   /** Adds one reaction; repeatable and never removable. Returns my new count for that emoji. */
   reactNote(noteId: string, emoji: string) {
@@ -1546,5 +1617,85 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ hrmIds }),
     });
+  },
+
+  spaces() {
+    return request<SpaceSummary[]>("/spaces");
+  },
+  createSpace(input: SpaceInput) {
+    return request<SpaceSummary>("/spaces", { method: "POST", body: JSON.stringify(input) });
+  },
+  space(spaceId: string) {
+    return request<SpaceDetail>(`/spaces/${spaceId}`);
+  },
+  updateSpace(spaceId: string, patch: { name?: string; kind?: SpaceKind }) {
+    return request<SpaceDetail>(`/spaces/${spaceId}`, { method: "PATCH", body: JSON.stringify(patch) });
+  },
+  deleteSpace(spaceId: string) {
+    return request<void>(`/spaces/${spaceId}`, { method: "DELETE" });
+  },
+  spaceDepartments() {
+    return request<SpaceDepartment[]>("/spaces/departments");
+  },
+  addSpaceMembers(spaceId: string, input: { userIds?: string[]; departmentId?: string }) {
+    return request<{ added: number }>(`/spaces/${spaceId}/members`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  updateSpaceMember(spaceId: string, userId: string, role: SpaceRole) {
+    return request<void>(`/spaces/${spaceId}/members/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    });
+  },
+  /** Removes a member, or leaves the space when `userId` is the current user. */
+  removeSpaceMember(spaceId: string, userId: string) {
+    return request<void>(`/spaces/${spaceId}/members/${userId}`, { method: "DELETE" });
+  },
+  createSpaceColumn(spaceId: string, name: string) {
+    return request<SpaceColumn>(`/spaces/${spaceId}/columns`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+  },
+  updateSpaceColumn(spaceId: string, columnId: string, patch: { name?: string; isDone?: true }) {
+    return request<SpaceColumn>(`/spaces/${spaceId}/columns/${columnId}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+  },
+  reorderSpaceColumns(spaceId: string, columnIds: string[]) {
+    return request<void>(`/spaces/${spaceId}/columns/order`, {
+      method: "PUT",
+      body: JSON.stringify({ columnIds }),
+    });
+  },
+  deleteSpaceColumn(spaceId: string, columnId: string) {
+    return request<void>(`/spaces/${spaceId}/columns/${columnId}`, { method: "DELETE" });
+  },
+  spaceIssues(spaceId: string) {
+    return request<SpaceIssue[]>(`/spaces/${spaceId}/issues`);
+  },
+  createSpaceIssue(spaceId: string, input: SpaceIssueInput) {
+    return request<SpaceIssue>(`/spaces/${spaceId}/issues`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  updateSpaceIssue(spaceId: string, issueId: string, patch: SpaceIssuePatch) {
+    return request<SpaceIssue>(`/spaces/${spaceId}/issues/${issueId}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+  },
+  moveSpaceIssue(spaceId: string, issueId: string, input: SpaceMoveInput) {
+    return request<SpaceIssue>(`/spaces/${spaceId}/issues/${issueId}/move`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  deleteSpaceIssue(spaceId: string, issueId: string) {
+    return request<void>(`/spaces/${spaceId}/issues/${issueId}`, { method: "DELETE" });
   },
 };

@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { restoreTitle } from '@/lib/notify';
 import { syncPushSubscription } from '@/lib/push';
-import { OPEN_ROOM_MESSAGE } from '@/lib/pwaConstants';
+import { OPEN_ROOM_MESSAGE, OPEN_SPACE_ISSUE_MESSAGE } from '@/lib/pwaConstants';
+import type { SpaceTarget } from '@/features/spaces/types';
 import { resetTab, setTabUnread } from '@/lib/tabBadge';
+import { TOPIC_PARAM } from '@/lib/topicConstants';
 
 /** Bấm thông báo lúc app đã đóng: SW mở `/?room=<id>`. Đọc rồi xóa khỏi thanh địa chỉ để F5 không mở lại. */
 function takeRoomParam() {
   const params = new URLSearchParams(window.location.search);
   const roomId = params.get('room') || '';
+  const topicId = params.get(TOPIC_PARAM) || undefined;
   if (roomId) {
     params.delete('room');
+    params.delete(TOPIC_PARAM);
     const search = params.toString();
     window.history.replaceState(
       window.history.state,
@@ -17,11 +21,13 @@ function takeRoomParam() {
       `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`,
     );
   }
-  return roomId;
+  return roomId ? { roomId, topicId } : null;
 }
 
 export function useChatNotifications(options: {
-  onOpenRoom: (roomId: string) => void;
+  onOpenRoom: (roomId: string, topicId?: string | null) => void;
+  /** Spaces assignment notification clicked while the app is open */
+  onOpenSpaceIssue: (target: SpaceTarget) => void;
   /** Số cuộc trò chuyện chưa đọc hiện trên tab trình duyệt / Dock */
   unread: number;
   /** Danh sách phòng đã tải: phòng mở từ `?room=` phải có trong danh sách mới mở được */
@@ -29,10 +35,14 @@ export function useChatNotifications(options: {
 }) {
   const onOpenRef = useRef(options.onOpenRoom);
   onOpenRef.current = options.onOpenRoom;
-  const [pendingRoomId, setPendingRoomId] = useState(takeRoomParam);
+  const onOpenSpaceRef = useRef(options.onOpenSpaceIssue);
+  onOpenSpaceRef.current = options.onOpenSpaceIssue;
+  const [pending, setPending] = useState<ReturnType<typeof takeRoomParam>>(null);
 
   useEffect(() => {
-    // Không tự xin quyền ở đây: iOS chỉ cho xin khi người dùng chạm (công tắc trong menu / NotifyPrompt).
+    const target = takeRoomParam();
+    if (target) setPending(target);
+    // Xin quyền nằm ở NotifyPrompt (hỏi ở lần chạm đầu tiên trên trang).
     // Đã có quyền thì đăng ký (hoặc gia hạn) Web Push cho máy này.
     void syncPushSubscription();
     const onVisible = () => {
@@ -42,15 +52,20 @@ export function useChatNotifications(options: {
     };
     // Bấm thông báo (push hoặc thông báo qua SW) lúc app đang mở
     const onSwMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; roomId?: string } | null;
+      const data = event.data as
+        | { type?: string; roomId?: string; topicId?: string | null; spaceId?: string; issueId?: string }
+        | null;
       if (data?.type === OPEN_ROOM_MESSAGE && data.roomId) {
-        onOpenRef.current(data.roomId);
+        onOpenRef.current(data.roomId, data.topicId);
+      }
+      if (data?.type === OPEN_SPACE_ISSUE_MESSAGE && data.spaceId) {
+        onOpenSpaceRef.current({ spaceId: data.spaceId, issueId: data.issueId });
       }
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     navigator.serviceWorker?.addEventListener('message', onSwMessage);
-    const off = window.chatvcb?.onOpenRoom?.((id) => onOpenRef.current(id));
+    const off = window.chatvcb?.onOpenRoom?.((id, topicId) => onOpenRef.current(id, topicId));
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
@@ -62,11 +77,11 @@ export function useChatNotifications(options: {
   }, []);
 
   useEffect(() => {
-    if (pendingRoomId && options.roomsReady) {
-      setPendingRoomId('');
-      onOpenRef.current(pendingRoomId);
+    if (pending && options.roomsReady) {
+      setPending(null);
+      onOpenRef.current(pending.roomId, pending.topicId);
     }
-  }, [pendingRoomId, options.roomsReady]);
+  }, [pending, options.roomsReady]);
 
   useEffect(() => {
     setTabUnread(options.unread);

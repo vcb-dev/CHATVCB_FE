@@ -60,32 +60,45 @@ export function groupReactionsByUser(reactions: UserNoteReaction[]): ReactorGrou
   return [...groups.values()].map((g) => ({ ...g, items: g.items.sort((a, b) => order(a.emoji) - order(b.emoji)) }));
 }
 
-/** People on the "Đang hoạt động" strip after my own tile: online first, then offline people with a note (newest first). */
+/**
+ * People on the "Đang hoạt động" strip after my own tile: everyone online plus offline people with a note,
+ * ranked close friend → online → most recent 1-1 chat → shares a group with me → has a note → the rest (by name),
+ * then cut to `max`. A close friend still needs to be online or have a note to get a tile.
+ */
 export function stripEntries(args: {
   meId: string;
   online: PresenceUser[];
   notesByUser: Map<string, UserNote>;
+  /** Time (ms) of the last message in my 1-1 room with each person */
+  lastChatAt?: Map<string, number>;
+  /** People who share at least one group with me */
+  groupMates?: Set<string>;
+  /** My close friends: always ahead of everyone else */
+  closeFriends?: ReadonlySet<string>;
   max: number;
 }): StripEntry[] {
-  const out: StripEntry[] = [];
-  const seen = new Set<string>([args.meId]);
+  const people = new Map<string, StripEntry>();
   for (const u of args.online) {
-    if (out.length >= args.max) {
-      return out;
-    }
-    if (!seen.has(u.id)) {
-      seen.add(u.id);
-      out.push({ id: u.id, name: u.name, online: true });
+    if (u.id !== args.meId && !people.has(u.id)) {
+      people.set(u.id, { id: u.id, name: u.name, online: true });
     }
   }
-  const offline = [...args.notesByUser.values()]
-    .filter((note) => !seen.has(note.userId))
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  for (const note of offline) {
-    if (out.length >= args.max) {
-      break;
+  for (const note of args.notesByUser.values()) {
+    if (note.userId !== args.meId && !people.has(note.userId)) {
+      people.set(note.userId, { id: note.userId, name: note.name, online: false });
     }
-    out.push({ id: note.userId, name: note.name, online: false });
   }
-  return out;
+  const chatAt = (id: string) => args.lastChatAt?.get(id) ?? 0;
+  const flag = (yes: boolean) => (yes ? 1 : 0);
+  return [...people.values()]
+    .sort(
+      (a, b) =>
+        flag(Boolean(args.closeFriends?.has(b.id))) - flag(Boolean(args.closeFriends?.has(a.id))) ||
+        flag(b.online) - flag(a.online) ||
+        chatAt(b.id) - chatAt(a.id) ||
+        flag(Boolean(args.groupMates?.has(b.id))) - flag(Boolean(args.groupMates?.has(a.id))) ||
+        flag(args.notesByUser.has(b.id)) - flag(args.notesByUser.has(a.id)) ||
+        a.name.localeCompare(b.name, 'vi'),
+    )
+    .slice(0, args.max);
 }

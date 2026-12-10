@@ -7,6 +7,7 @@ import '@/styles/hr.css';
 import '@/styles/index.css';
 import '@/styles/news.css';
 import '@/styles/report.css';
+import '@/styles/spaces.css';
 import '@/styles/avatar-crop.css';
 import '@/styles/profile.css';
 import '@/styles/dark.css';

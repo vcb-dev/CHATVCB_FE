@@ -73,8 +73,8 @@ export default function App() {
       setSheet(parseSheetHash());
     };
     const onUnauthorized = () => {
-      // Logged out without the logout button (session expired or revoked): stop this device's push too
-      void dropPushSubscription({ server: false });
+      // Keep the push subscription: it is shared by every tab and installed window of this site, and BE already
+      // stops pushing to a dead session (PushService.withLiveSession). The next login re-binds this device.
       queryClient.clear();
       setUser(null);
     };

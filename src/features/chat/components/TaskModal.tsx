@@ -22,6 +22,7 @@ import { fromLocalInput, toLocalInput } from '../utils/datetime';
 type Props = {
   open: boolean;
   roomId: string;
+  topicId?: string;
   members: RoomMember[];
   currentUserId: string;
   isDirect: boolean;
@@ -48,6 +49,7 @@ function initialDue(task: MessageTask | null) {
 export function TaskModal({
   open,
   roomId,
+  topicId,
   members,
   currentUserId,
   isDirect,
@@ -112,6 +114,7 @@ export function TaskModal({
     const targetRoomId = picking ? await target.resolveRoomId() : roomId;
     const created = await api.createTask(targetRoomId as string, {
       title: title.trim(),
+      topicId,
       assigneeId: chosenAssignee as string,
       notes: notes.trim() || undefined,
       dueAt: dueAt ? fromLocalInput(dueAt) : undefined,

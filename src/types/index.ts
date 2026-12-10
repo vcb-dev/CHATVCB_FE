@@ -24,6 +24,7 @@ export type GroupSettings = {
   adminOnlyPin: boolean;
   adminOnlyTask: boolean;
   joinApproval: boolean;
+  isForum: boolean;
 };
 
 export type Room = {
@@ -55,6 +56,7 @@ export type Room = {
   lastMessageId?: string | null;
   labelId?: string | null;
   isCloud?: boolean;
+  isForum?: boolean;
   canLeave?: boolean;
   slug?: string;
   team?: string;
@@ -63,6 +65,25 @@ export type Room = {
   canManage?: boolean;
   settings?: GroupSettings;
 };
+
+export type RoomTopicSummary = {
+  id: string;
+  title: string;
+  iconEmoji: string;
+  closedAt: string | null;
+  createdById: string | null;
+  createdAt: string;
+};
+
+export type RoomTopic = Omit<RoomTopicSummary, 'id'> & {
+  id: string | null;
+  lastMessageAt: string | null;
+  lastMessagePreview: string;
+  unreadCount: number;
+  mentioned: boolean;
+};
+
+export type RoomTopicEvent = { roomId: string; topic: RoomTopicSummary };
 
 export type ConversationLabel = {
   id: string;
@@ -86,6 +107,10 @@ export type MessageReply = {
   fileName?: string | null;
   fileUrl?: string | null;
   recalled?: boolean;
+  /** Tin được trả lời đã tự hủy (đi cùng `recalled`). */
+  expired?: boolean;
+  /** Tin được trả lời là ảnh xem 1 lần (không có imageUrl). */
+  viewOnce?: boolean;
 };
 
 export type MessageReaction = {
@@ -214,6 +239,11 @@ export type UserNote = {
   avatarUrl: string;
   text: string;
   gifUrl: string | null;
+  /** Ghi chú ghi âm (≤ 30 giây), có thể kèm `text`. */
+  voiceUrl?: string | null;
+  voiceDurationMs?: number | null;
+  /** Chỉ những người chủ ghi chú đã thêm vào Bạn thân mới thấy. */
+  closeFriendsOnly?: boolean;
   createdAt: string;
   expiresAt: string;
   mine: boolean;
@@ -279,6 +309,7 @@ export type ChatPoll = {
 export type ChatMessage = {
   id: string;
   roomId: string;
+  topicId?: string | null;
   userId: string | null;
   authorName: string;
   authorAvatarUrl?: string;
@@ -309,6 +340,16 @@ export type ChatMessage = {
   createdAt: string;
   /** Mã máy gửi tự sinh; BE trả lại trong sự kiện socket `message` để thay đúng tin tạm. */
   clientId?: string;
+  /** Tin tự hủy: mốc hủy (ISO). Tới giờ thì FE tự chuyển sang "Tin nhắn đã tự hủy". */
+  expiresAt?: string | null;
+  /** Đã hủy do hết giờ (khác thu hồi tay); luôn đi cùng `recalled`. */
+  expired?: boolean;
+  /** Ảnh xem 1 lần: payload không có URL ảnh, người nhận mở qua `api.openViewOnce`. */
+  viewOnce?: boolean;
+  /** Id những người đã mở ảnh xem 1 lần. */
+  viewOnceOpenedBy?: string[];
+  /** handle (chữ thường) → tên hiện của người được tag trong `content`/`replyTo.content`: biệt danh trong nhóm, không có thì họ tên */
+  mentionNames?: Record<string, string>;
   /** Chỉ có ở tin tạm (chưa có id thật): đang gửi hoặc gửi lỗi. */
   sendState?: 'sending' | 'failed';
   /** Câu lỗi server của tin tạm gửi hỏng. */
@@ -482,6 +523,7 @@ export type RoomRead = {
 
 export type RoomMessageSearch = {
   q?: string;
+  topicId?: string;
   senderId?: string;
   from?: string;
   to?: string;
@@ -509,8 +551,11 @@ export type LinkPreview = {
 /** Payload socket `room.reads` (BE emit `{ roomId, reads }`, khác HTTP trả mảng). */
 export type RoomReadsEvent = {
   roomId: string;
+  topicId?: string | null;
   reads: RoomRead[];
 };
+
+export type RoomReadEvent = { roomId: string; topicId?: string | null };
 
 export type AgentPendingEvent = {
   roomId: string;
@@ -519,6 +564,7 @@ export type AgentPendingEvent = {
 
 export type TypingEvent = {
   roomId: string;
+  topicId?: string | null;
   userId: string;
   name: string;
   typing: boolean;
@@ -632,6 +678,13 @@ export type CommonRoom = {
 
 /** GET /users/blocked */
 export type BlockedUser = {
+  id: string;
+  name: string;
+  avatarUrl: string;
+};
+
+/** Bạn thân (BE: CloseFriend): danh sách riêng một chiều của mình, người được thêm không được báo. */
+export type CloseFriend = {
   id: string;
   name: string;
   avatarUrl: string;
@@ -1031,6 +1084,7 @@ export type ReportToday = {
 export type ReportTemplateView = {
   id: string;
   roomId: string;
+  topicId: string | null;
   creatorId: string | null;
   title: string;
   fields: ReportField[];
@@ -1053,6 +1107,7 @@ export type ReportTemplateView = {
 
 export type ReportTemplateInput = {
   title: string;
+  topicId?: string | null;
   fields: ReportField[];
   period?: ReportPeriod;
   weekdays: number[];

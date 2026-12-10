@@ -14,7 +14,7 @@ import {
   Select,
   message as antMessage,
 } from 'antd';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
@@ -32,6 +32,7 @@ import {
   REPORT_WEEKDAY_NAME,
 } from '@/lib/reportConstants';
 import { newFieldId } from '@/lib/reports';
+import { TOPIC_GENERAL_KEY, TOPIC_GENERAL_TITLE } from '@/lib/topicConstants';
 import type {
   ReportField,
   ReportFieldType,
@@ -106,18 +107,26 @@ function buildInitialFields(template?: ReportTemplateView): FieldDraft[] {
 export function ReportTemplateModal({
   open,
   roomId,
+  isForum,
   members,
   template,
   onClose,
 }: {
   open: boolean;
   roomId: string;
+  isForum: boolean;
   members: RoomMember[];
   template?: ReportTemplateView;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { data: topics = [], isLoading: topicsLoading, isError: topicsError } = useQuery({
+    queryKey: queryKeys.topics(roomId),
+    queryFn: () => api.topics(roomId),
+    enabled: isForum,
+  });
   const [title, setTitle] = useState('');
+  const [topicId, setTopicId] = useState<string | null>(null);
   const [fields, setFields] = useState<FieldDraft[]>([]);
   const [period, setPeriod] = useState<ReportPeriod>('daily');
   const [weekdays, setWeekdays] = useState<number[]>(REPORT_DEFAULT_WEEKDAYS);
@@ -135,6 +144,7 @@ export function ReportTemplateModal({
       return;
     }
     setTitle(template ? template.title : '');
+    setTopicId(template?.topicId ?? null);
     setFields(buildInitialFields(template));
     setPeriod(template ? template.period : 'daily');
     setWeekdays(
@@ -278,6 +288,7 @@ export function ReportTemplateModal({
 
     const payload: ReportTemplateInput = {
       title: trimmedTitle,
+      ...(isForum && (!template || topicId !== (template.topicId ?? null)) ? { topicId } : {}),
       fields: normalizedFields,
       // Chu kỳ không đổi được sau khi tạo: chỉ gửi lúc tạo
       ...(template ? {} : { period }),
@@ -316,6 +327,14 @@ export function ReportTemplateModal({
     value: m.id,
     label: m.displayName || m.nickname || m.name,
   }));
+  const topicOptions = [
+    { value: TOPIC_GENERAL_KEY, label: TOPIC_GENERAL_TITLE },
+    ...(topicsError ? [] : topics).flatMap((topic) => topic.id === null ? [] : [{
+      value: topic.id,
+      label: topic.closedAt ? `${topic.title} (đã đóng)` : topic.title,
+    }]),
+  ];
+  const selectedTopic = topicOptions.find((option) => option.value === (topicId ?? TOPIC_GENERAL_KEY));
 
   return (
     <Modal
@@ -339,6 +358,21 @@ export function ReportTemplateModal({
             placeholder="Ví dụ: Báo cáo cuối ngày"
           />
         </div>
+
+        {isForum && (
+          <div className="report-tpl-section">
+            <label className="report-tpl-label" htmlFor="report-template-topic">Chủ đề nhận báo cáo</label>
+            <Select
+              id="report-template-topic"
+              value={selectedTopic?.value ?? null}
+              options={topicOptions}
+              placeholder="Chủ đề đã lưu"
+              loading={topicsLoading}
+              onChange={(value: string) => setTopicId(value === TOPIC_GENERAL_KEY ? null : value)}
+              style={{ width: '100%' }}
+            />
+          </div>
+        )}
 
         <div className="report-tpl-section">
           <div className="report-tpl-section-head">

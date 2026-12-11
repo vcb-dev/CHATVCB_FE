@@ -21,6 +21,7 @@ import { useGalleryAccess } from '@/features/gallery/hooks/useGalleryAccess';
 import { chatImagesOf } from '@/features/gallery/utils/chatImages';
 import { HrPage } from '@/features/hr/HrPage';
 import { AppMenuContext } from '@/lib/appMenu';
+import { ImageEditContext } from '@/lib/imageEditContext';
 import { threadKeyOf, TOPIC_GENERAL_KEY, topicKeyOf } from '@/lib/topicConstants';
 import { canAccessWorkspace } from '@/lib/workspaces';
 import { ProfileDrawer } from '@/features/profile/ProfileDrawer';
@@ -37,6 +38,7 @@ import { ContactPickerModal } from './components/ContactPickerModal';
 import { ConversationSearch } from './components/ConversationSearch';
 import { ForwardModal } from './components/ForwardModal';
 import { GalleryModal } from './components/GalleryModal';
+import { ImageEditorModal } from './components/ImageEditorModal';
 import { GroupDrawer } from './components/GroupDrawer';
 import { IncomingCallModal } from './components/IncomingCallModal';
 import { JoinGroupModal } from './components/JoinGroupModal';
@@ -218,6 +220,8 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   const [rightPane, setRightPane] = useState<'info' | 'search'>('info');
   const [forwarding, setForwarding] = useState<ChatMessage[]>([]);
   const [sharingImages, setSharingImages] = useState<{ id: string; url: string }[]>([]);
+  // Photo opened in the image editor, tied to the conversation (room + topic) it came from
+  const [editingImage, setEditingImage] = useState<{ src: string; threadKey: string } | null>(null);
   /** Đang mở hộp "Cuộc trò chuyện mới" ở tab nào; null là đóng. */
   const [newChat, setNewChat] = useState<'direct' | 'group' | null>(null);
   const [assigning, setAssigning] = useState<TaskPreset | null>(null);
@@ -539,6 +543,16 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
 
   const isDirect = Boolean(room && isDirectRoom(room));
   const locked = Boolean(room?.settings?.adminOnlySend && room.myRole === 'member');
+  // Leaving the conversation closes the editor, so an edited photo is never sent to another room
+  useEffect(() => {
+    setEditingImage(null);
+  }, [threadKey]);
+  useBackClose(phone && Boolean(editingImage), () => setEditingImage(null));
+  const imageEditCtx = useMemo(
+    () => ({ open: (src: string) => setEditingImage({ src, threadKey }) }),
+    [threadKey],
+  );
+  const canSendEdited = Boolean(roomId) && !locked && !topicClosed && !room?.blockedByMe && !room?.blockedMe;
   const canPin = !(room?.settings?.adminOnlyPin && room.myRole === 'member');
   const presence: Presence = { myId: user.id, online: roomOnline, onlineUserIds };
   const peerUserId = peerUserIdOf(room, chat.members, user.id);
@@ -595,6 +609,7 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
         }}
       />
       <LastSeenContext.Provider value={lastSeenCtx}>
+      <ImageEditContext.Provider value={imageEditCtx}>
         <div
           className={`app-shell module-${workspace}${
             !narrow && infoHidden ? ' info-hidden' : ''
@@ -1040,7 +1055,15 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
         onClose={() => setAssigning(null)}
         onCreated={onAssigned}
       />
+      {editingImage && editingImage.threadKey === threadKey ? (
+        <ImageEditorModal
+          src={editingImage.src}
+          onClose={() => setEditingImage(null)}
+          onSend={canSendEdited ? composer.sendImageFile : undefined}
+        />
+      ) : null}
         </div>
+      </ImageEditContext.Provider>
       </LastSeenContext.Provider>
     </AppMenuContext.Provider>
   );

@@ -251,6 +251,14 @@ export function useComposer({
     send(expiresInSec ? { ...tagged, expiresInSec } : tagged);
   }
 
+  // Photo edited in the image viewer: sent at once as its own image message, the composer tray is left alone
+  function sendImageFile(file: File) {
+    if (!roomId) {
+      return;
+    }
+    sendTimed({ content: '', replyTo: null, images: addPendingFiles([], [file]) });
+  }
+
   // Các hàm gửi dưới đây chỉ dựng tin rồi giao cho `send`: tin hiện ngay, lỗi thì nằm lại
   // trong khung tin với "Gửi lỗi · Thử lại | Xóa" (không trả chữ về ô nhập)
   async function sendSticker(emoji: string) {
@@ -406,6 +414,7 @@ export function useComposer({
     addToGallery,
     pickFromGallery,
     sendSticker,
+    sendImageFile,
     sendGif,
     sendContent,
     sendRich,

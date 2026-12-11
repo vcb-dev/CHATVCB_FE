@@ -117,7 +117,8 @@ function MessageRowView(props: Props) {
     (!hasImage && !album && !hasFile && hasText && isStickerText(message.content)) ||
     message.rich?.type === 'sticker';
   const link = !isPoll && hasText && !hasImage && !album && !hasFile && !sticker ? firstLink(message.content) : null;
-  const previewLink = link && !inviteTokenOf(link) ? link : null;
+  // Cards only for saved messages: the server copy brings the card data, a local draft would fetch it again
+  const previewLink = link && !inviteTokenOf(link) && !sendState ? link : null;
   const menuProps: MenuProps = {
     items: messageMenuItems(message, {
       userId: props.userId,
@@ -352,9 +353,9 @@ function MessageRowView(props: Props) {
         </div>
         {previewLink ? (
           googleDocIdFromUrl(previewLink) ? (
-            <DocLinkCard url={previewLink} roomId={message.roomId} />
+            <DocLinkCard url={previewLink} roomId={message.roomId} preview={message.linkPreview} />
           ) : (
-            <LinkPreviewCard url={previewLink} />
+            <LinkPreviewCard url={previewLink} preview={message.linkPreview} />
           )
         ) : null}
         <ReactionSummary reactions={message.reactions} myId={props.userId} />

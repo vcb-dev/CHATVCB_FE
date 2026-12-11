@@ -1,41 +1,148 @@
-/** Palette shared by the pen and the text tool (image editor in the chat image viewer). */
-export const EDIT_COLORS = [
-  '#ffffff',
-  '#000000',
-  '#f02849',
-  '#ff8a00',
-  '#f7d000',
-  '#31a24c',
-  '#0084ff',
-  '#8b5cf6',
-  '#ec4899',
-] as const;
+import type { FilerobotImageEditorConfig } from 'react-filerobot-image-editor';
+
+/** Settings of the image editor (react-filerobot-image-editor) opened from the chat image viewer. */
 
 export const EDIT_DEFAULT_COLOR = '#f02849';
 
-/** Pen widths as a fraction of the shorter edge of the shown image (small / medium / large). */
-export const EDIT_PEN_SIZES = [0.006, 0.012, 0.024] as const;
+/** Pen / line / arrow width as a fraction of the photo's shorter edge (the library default is 1 px). */
+export const EDIT_PEN_RATIO = 0.008;
 
-/** Text heights as a fraction of the shorter edge of the shown image (small / medium / large). */
-export const EDIT_TEXT_SIZES = [0.045, 0.07, 0.1] as const;
-
-export const EDIT_DEFAULT_SIZE = 1;
-
-/** Brightness / contrast / saturation sliders, in percent (100 = unchanged). */
-export const EDIT_ADJUST_RANGE = {
-  brightness: { min: 50, max: 150 },
-  contrast: { min: 50, max: 150 },
-  saturation: { min: 0, max: 200 },
-} as const;
-
-/** Smallest crop box on screen (CSS px), so the corner handles stay usable. */
-export const EDIT_MIN_CROP_PX = 40;
-
-/** Larger images are scaled down before editing (iOS Safari refuses canvases over ~16.7 MP). */
-export const EDIT_MAX_EDGE = 4096;
+/** Text height as a fraction of the photo's shorter edge (the library default is 14 px). */
+export const EDIT_TEXT_RATIO = 0.06;
 
 export const EDIT_JPEG_QUALITY = 0.92;
 
-export const EDIT_TEXT_MAX_LENGTH = 200;
+/** Default text font; the fallbacks keep it sans-serif if the web font is not loaded yet (Konva splits the list). */
+export const EDIT_FONT = 'Be Vietnam Pro, Arial, sans-serif';
 
-export const EDIT_FONT_FAMILY = '"Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+export const EDIT_FONTS = [
+  { label: 'Be Vietnam Pro', value: EDIT_FONT },
+  { label: 'Arial', value: 'Arial, sans-serif' },
+  { label: 'Tahoma', value: 'Tahoma, sans-serif' },
+];
+
+export const EDIT_THEME: FilerobotImageEditorConfig['theme'] = {
+  palette: {
+    'accent-primary': '#0084ff',
+    'accent-primary-hover': '#0073e0',
+    'accent-primary-active': '#006fd6',
+    'bg-primary-active': '#e5f1ff',
+  },
+  typography: { fontFamily: '"Be Vietnam Pro", -apple-system, "Segoe UI", Roboto, Arial, sans-serif' },
+};
+
+/** Vietnamese labels for every key the Adjust, Annotate and Finetune tabs can show. */
+export const EDIT_TRANSLATIONS: Record<string, string> = {
+  name: 'Tên',
+  save: 'Lưu',
+  saveAs: 'Lưu thành',
+  back: 'Quay lại',
+  loading: 'Đang tải...',
+  resetOperations: 'Bỏ mọi chỉnh sửa',
+  changesLoseWarningHint: 'Đặt lại sẽ mất mọi chỉnh sửa. Tiếp tục?',
+  discardChangesWarningHint: 'Đóng lúc này sẽ mất chỉnh sửa vừa làm.',
+  cancel: 'Hủy',
+  apply: 'Áp dụng',
+  warning: 'Lưu ý',
+  confirm: 'Đồng ý',
+  discardChanges: 'Bỏ thay đổi',
+  undoTitle: 'Hoàn tác',
+  redoTitle: 'Làm lại',
+  showImageTitle: 'Xem ảnh gốc',
+  zoomInTitle: 'Phóng to',
+  fitTitle: 'Vừa khung',
+  fit: 'Vừa khung',
+  zoomOutTitle: 'Thu nhỏ',
+  toggleZoomMenuTitle: 'Mức phóng',
+  adjustTab: 'Cắt & xoay',
+  finetuneTab: 'Chỉnh màu',
+  filtersTab: 'Bộ lọc',
+  annotateTabLabel: 'Vẽ & chữ',
+  resize: 'Đổi cỡ',
+  resizeTab: 'Đổi cỡ',
+  imageName: 'Tên ảnh',
+  invalidImageError: 'Ảnh không hợp lệ.',
+  uploadImageError: 'Không tải được ảnh lên.',
+  areNotImages: 'không phải ảnh',
+  isNotImage: 'không phải ảnh',
+  toBeUploaded: 'để thêm vào',
+  cropTool: 'Cắt',
+  original: 'Gốc',
+  custom: 'Tự do',
+  square: 'Vuông',
+  landscape: 'Ngang',
+  portrait: 'Dọc',
+  ellipse: 'Elip',
+  classicTv: 'TV cổ điển',
+  cinemascope: 'Màn ảnh rộng',
+  arrowTool: 'Mũi tên',
+  blurTool: 'Làm mờ',
+  brightnessTool: 'Độ sáng',
+  contrastTool: 'Tương phản',
+  ellipseTool: 'Elip',
+  unFlipX: 'Bỏ lật ngang',
+  flipX: 'Lật ngang',
+  unFlipY: 'Bỏ lật dọc',
+  flipY: 'Lật dọc',
+  hsvTool: 'Màu sắc',
+  hue: 'Sắc màu',
+  brightness: 'Độ sáng',
+  saturation: 'Bão hòa',
+  value: 'Độ đậm',
+  imageTool: 'Ảnh',
+  importing: 'Đang thêm...',
+  addImage: 'Thêm ảnh',
+  uploadImage: 'Chọn ảnh từ máy',
+  fromGallery: 'Từ thư viện',
+  lineTool: 'Đường thẳng',
+  penTool: 'Bút vẽ',
+  polygonTool: 'Đa giác',
+  sides: 'Số cạnh',
+  rectangleTool: 'Hình chữ nhật',
+  cornerRadius: 'Bo góc',
+  resizeWidthTitle: 'Rộng (px)',
+  resizeHeightTitle: 'Cao (px)',
+  toggleRatioLockTitle: 'Khóa tỉ lệ',
+  resetSize: 'Về cỡ gốc',
+  rotateTool: 'Xoay',
+  textTool: 'Chữ',
+  textSpacings: 'Giãn chữ',
+  textAlignment: 'Căn lề',
+  left: 'Căn trái',
+  center: 'Căn giữa',
+  right: 'Căn phải',
+  fontFamily: 'Phông chữ',
+  size: 'Cỡ',
+  letterSpacing: 'Giãn ký tự',
+  lineHeight: 'Giãn dòng',
+  baselineShift: 'Dịch chân chữ',
+  warmthTool: 'Độ ấm',
+  padding: 'Lề',
+  paddings: 'Lề',
+  shadow: 'Đổ bóng',
+  horizontal: 'Ngang',
+  vertical: 'Dọc',
+  blur: 'Độ mờ',
+  opacity: 'Độ đục',
+  transparency: 'Độ trong suốt',
+  position: 'Vị trí',
+  stroke: 'Viền',
+  saveAsModalTitle: 'Lưu thành',
+  extension: 'Đuôi tệp',
+  format: 'Định dạng',
+  nameIsRequired: 'Cần nhập tên.',
+  quality: 'Chất lượng',
+  imageDimensionsHoverTitle: 'Cỡ ảnh khi lưu (rộng x cao)',
+  cropSizeLowerThanResizedWarning: 'Vùng cắt nhỏ hơn cỡ đã đổi nên ảnh có thể kém nét',
+  actualSize: 'Cỡ thật (100%)',
+  fitSize: 'Vừa khung',
+  addImageTitle: 'Chọn ảnh để thêm...',
+  mutualizedFailedToLoadImg: 'Không tải được ảnh.',
+  tabsMenu: 'Menu',
+  download: 'Tải về',
+  width: 'Rộng',
+  height: 'Cao',
+  cropItemNoEffect: 'Kiểu cắt này không có xem trước',
+  px: 'px',
+  invalidTextContent: 'Nội dung chữ không hợp lệ',
+};

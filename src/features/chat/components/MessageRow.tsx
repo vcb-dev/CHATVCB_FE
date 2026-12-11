@@ -119,6 +119,15 @@ function MessageRowView(props: Props) {
   const link = !isPoll && hasText && !hasImage && !album && !hasFile && !sticker ? firstLink(message.content) : null;
   // Cards only for saved messages: the server copy brings the card data, a local draft would fetch it again
   const previewLink = link && !inviteTokenOf(link) && !sendState ? link : null;
+  const timeLabel = new Date(message.createdAt).toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  // The cluster's time sits inside a text bubble (bottom right) or on the corner of a lone photo;
+  // cards, stickers, files and voice keep it on a small line under the bubble
+  const textBubble = Boolean(message.recalled) || (hasText && !sticker && !hasImage && !album && !hasCard && !hasFile);
+  const photoOnly = (hasImage || album) && !hasText && !viewOnce && !message.recalled;
+  const timeInside = last && (textBubble || photoOnly);
   const menuProps: MenuProps = {
     items: messageMenuItems(message, {
       userId: props.userId,
@@ -137,35 +146,6 @@ function MessageRowView(props: Props) {
       <div className="stack">
         {props.showName ? (
           <span className="who-line">{message.authorName}</span>
-        ) : null}
-        {message.replyTo ? (
-          <button
-            type="button"
-            className="reply-quote"
-            onClick={(event) => {
-              event.stopPropagation();
-              props.onMarkRead();
-              void props.onJump(message.replyTo!.id);
-            }}
-          >
-            <span className="reply-quote-head">↩ Trả lời {message.replyTo.authorName}</span>
-            {!message.replyTo.recalled && message.replyTo.imageUrl ? (
-              // Trả lời tin ảnh (album thì ảnh đầu): hiện ảnh mờ thay chữ "[Ảnh]", kiểu Zalo
-              <span className="reply-quote-image" title={message.replyTo.content || undefined}>
-                <PhotoThumb url={message.replyTo.imageUrl} alt="Ảnh được trả lời" />
-              </span>
-            ) : (
-              <span className="reply-quote-body">
-                {message.replyTo.recalled
-                  ? recalledText(message.replyTo)
-                  : withMentionNames(message.replyTo.content, message.mentionNames) ||
-                    (message.replyTo.fileName
-                      ? `[Tệp] ${message.replyTo.fileName}`
-                      : '') ||
-                    (message.replyTo.viewOnce ? 'Ảnh xem 1 lần' : '')}
-              </span>
-            )}
-          </button>
         ) : null}
         <div className="bubble-wrap">
           {!mine && last ? (
@@ -203,10 +183,40 @@ function MessageRowView(props: Props) {
                     message.recalled ? 'recalled' : '',
                     viewOnce ? 'view-once' : '',
                     message.pinned ? 'pinned' : '',
+                    timeInside && textBubble ? 'has-inline-time' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                 >
+                  {message.replyTo ? (
+                    <button
+                      type="button"
+                      className="reply-quote"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        props.onMarkRead();
+                        void props.onJump(message.replyTo!.id);
+                      }}
+                    >
+                      <span className="reply-quote-head">↩ Trả lời {message.replyTo.authorName}</span>
+                      {!message.replyTo.recalled && message.replyTo.imageUrl ? (
+                        // Trả lời tin ảnh (album thì ảnh đầu): hiện ảnh nhỏ thay chữ "[Ảnh]", kiểu Zalo
+                        <span className="reply-quote-image" title={message.replyTo.content || undefined}>
+                          <PhotoThumb url={message.replyTo.imageUrl} alt="Ảnh được trả lời" />
+                        </span>
+                      ) : (
+                        <span className="reply-quote-body">
+                          {message.replyTo.recalled
+                            ? recalledText(message.replyTo)
+                            : withMentionNames(message.replyTo.content, message.mentionNames) ||
+                              (message.replyTo.fileName
+                                ? `[Tệp] ${message.replyTo.fileName}`
+                                : '') ||
+                              (message.replyTo.viewOnce ? 'Ảnh xem 1 lần' : '')}
+                        </span>
+                      )}
+                    </button>
+                  ) : null}
                   {message.recalled ? (
                     <p className="recalled-text">{recalledText(message)}</p>
                   ) : (
@@ -303,6 +313,7 @@ function MessageRowView(props: Props) {
                       <PushpinOutlined /> Đã ghim
                     </span>
                   ) : null}
+                  {timeInside ? <time className="bubble-time">{timeLabel}</time> : null}
                 </div>
               </SeenBubble>
             </div>
@@ -368,14 +379,7 @@ function MessageRowView(props: Props) {
             onDiscard={() => void props.onAction('discardSend', message)}
           />
         ) : null}
-        {last ? (
-          <time className="msg-time">
-            {new Date(message.createdAt).toLocaleTimeString('vi-VN', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </time>
-        ) : null}
+        {last && !timeInside ? <time className="msg-time">{timeLabel}</time> : null}
       </div>
     </div>
   );

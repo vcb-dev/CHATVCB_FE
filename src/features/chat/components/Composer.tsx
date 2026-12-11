@@ -93,6 +93,8 @@ export function Composer(props: {
 }) {
   const { room, form, replyTo, members, pendingImages, pendingFiles } = props;
   const [expiryOpen, setExpiryOpen] = useState(false);
+  // Shortcut hint under the input, shown only while typing (keeps the placeholder short)
+  const [focused, setFocused] = useState(false);
   const narrow = useMediaQuery('(max-width: 800px)');
   const draft = useWatch({ control: form.control, name: 'text' }) ?? '';
   useTypingSignal({ roomId: room?.id ?? '', draft, emitTyping: props.emitTyping });
@@ -268,6 +270,7 @@ export function Composer(props: {
             type="text"
             size="small"
             icon={<CloseOutlined />}
+            aria-label="Hủy chỉnh sửa"
             onClick={props.onCancelEdit}
           />
         </div>
@@ -293,6 +296,7 @@ export function Composer(props: {
             type="text"
             size="small"
             icon={<CloseOutlined />}
+            aria-label="Hủy trả lời"
             onClick={props.onCancelReply}
           />
         </div>
@@ -373,9 +377,15 @@ export function Composer(props: {
                   ref={mentionsRef}
                   value={field.value}
                   onChange={(next) => changeText(next, field.onChange)}
-                  onFocus={() => props.onMarkRead()}
+                  onFocus={() => {
+                    setFocused(true);
+                    props.onMarkRead();
+                  }}
                   onClick={() => props.onMarkRead()}
-                  onBlur={field.onBlur}
+                  onBlur={() => {
+                    setFocused(false);
+                    field.onBlur();
+                  }}
                   validateSearch={validateMention}
                   onPressEnter={handlePressEnter}
                   onKeyDown={handleKey}
@@ -396,7 +406,7 @@ export function Composer(props: {
                       : room?.isCloud
                       ? 'Lưu ghi chú, ảnh, tệp vào Cloud của tôi'
                       : room
-                      ? `Nhắn ${room.title || room.name} · Ctrl+V ảnh · @agent`
+                      ? `Nhắn tin tới ${room.title || room.name}…`
                       : 'Chọn phòng'
                   }
                   disabled={props.disabled}
@@ -471,6 +481,9 @@ export function Composer(props: {
           </>
         )}
       </div>
+      {focused && !narrow && room && !room.isCloud ? (
+        <div className="composer-hint">Ctrl+V để dán ảnh · @agent</div>
+      ) : null}
     </form>
   );
 }

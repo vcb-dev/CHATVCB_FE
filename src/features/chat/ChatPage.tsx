@@ -14,6 +14,8 @@ import { useQuery } from '@tanstack/react-query';
 import { AdminPage } from '@/features/admin/AdminPage';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
+import { CloudOutlined, MessageOutlined } from '@ant-design/icons';
+import { EmptyState } from '@/components/EmptyState';
 import { LoadingState } from '@/components/LoadingState';
 import { DepartmentsPage } from '@/features/departments/DepartmentsPage';
 import { SubmitPhotosModal } from '@/features/gallery/components/SubmitPhotosModal';
@@ -159,21 +161,18 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
   // danh sách hay phòng thay thế sau khi rời/xoá phòng đều không khớp nên tự về danh sách.
   const phone = useMediaQuery('(max-width: 800px)');
   const [phoneRoomId, setPhoneRoomId] = useState('');
+  // Info panel starts closed so the chat gets the width; the user's last choice is kept ('0' open, '1' closed)
   const [infoHidden, setInfoHidden] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('chatvcb.infoHidden') === '1';
+      return localStorage.getItem('chatvcb.infoHidden') !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
 
   useEffect(() => {
     try {
-      if (infoHidden) {
-        localStorage.setItem('chatvcb.infoHidden', '1');
-      } else {
-        localStorage.removeItem('chatvcb.infoHidden');
-      }
+      localStorage.setItem('chatvcb.infoHidden', infoHidden ? '1' : '0');
     } catch {}
   }, [infoHidden]);
   const [error, setError] = useState('');
@@ -721,6 +720,23 @@ export function ChatPage({ user, onLogout, onUserUpdate }: Props) {
             reads={chat.reads}
             members={chat.members}
             loading={Boolean(roomId) && !chat.messagesLoaded}
+            empty={
+              room ? (
+                room.isCloud ? (
+                  <EmptyState
+                    icon={<CloudOutlined />}
+                    title="Cloud của tôi đang trống"
+                    description="Lưu tin nhắn, ảnh, tệp của riêng bạn: gõ ghi chú hoặc dán ảnh vào ô bên dưới."
+                  />
+                ) : (
+                  <EmptyState
+                    icon={<MessageOutlined />}
+                    title="Chưa có tin nhắn"
+                    description="Gửi lời chào để bắt đầu cuộc trò chuyện."
+                  />
+                )
+              ) : null
+            }
             readReceipts={Boolean(room) && !isDirect && !room?.isCloud}
             showAuthorNames={Boolean(room) && !isDirect && !room?.isCloud}
             userId={user.id}

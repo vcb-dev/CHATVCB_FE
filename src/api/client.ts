@@ -209,18 +209,9 @@ export const api = {
       : `${window.location.origin}${API_URL}`;
     return `${base}/auth/google/start?client=${client}`;
   },
-  /** Only the temporary MockEmailLogin uses this; the mobile app calls this BE API directly */
-  devPasswordLogin(email: string, password: string) {
-    return keepCsrf(
-      request<AuthSession>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      }),
-    );
-  },
-  /** Sign-in options the login screen shows (email form only while BE allows it) */
+  /** Whether Google sign-in is configured on the BE */
   authProviders() {
-    return request<{ google: boolean; password: boolean }>("/auth/providers");
+    return request<{ google: boolean }>("/auth/providers");
   },
   /** Đổi mã một lần BE trả về sau Google lấy phiên đăng nhập */
   googleExchange(code: string) {

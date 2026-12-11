@@ -3,7 +3,6 @@ import { Alert, Button, Card, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/api/client';
 import type { User } from '@/types';
-import { MockEmailLogin } from './MockEmailLogin';
 import {
   exchangeLoginCode,
   isDesktopApp,
@@ -152,12 +151,6 @@ export function LoginPage({ initialError = '', onLoggedIn }: Props) {
         >
           {waiting ? 'Mở lại trang Google' : 'Đăng nhập bằng Google'}
         </Button>
-        {providers.data?.password ? (
-          <MockEmailLogin
-            onError={setError}
-            onLoggedIn={(session) => loggedIn.current(session)}
-          />
-        ) : null}
       </Card>
     </div>
   );

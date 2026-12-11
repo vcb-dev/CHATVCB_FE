@@ -14,6 +14,7 @@ import { useForm } from 'react-hook-form';
 import { uploadChatImage } from '@/api/chatImageUpload';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
+import { MESSAGE_CONTENT_MAX } from '@/lib/messageContentConstants';
 import type { ChatMessage, GalleryImage, PendingFile, PendingImage, RichPayload, RoomMember } from '@/types';
 import { addPendingDocs } from '../utils/attachments';
 import { loadDrafts, saveDrafts, withDraft, type Drafts } from '../utils/drafts';
@@ -27,6 +28,7 @@ import {
 } from '../utils/media';
 import { isTemp } from '../utils/messageCache';
 import { composerMentions, handlesToNames, mentionNamesOf, namesToHandles } from '../utils/mentions';
+import { splitLongMessage } from '../utils/sendPolicy';
 import type { SendInput } from './useSendMessage';
 
 /** Ô soạn tin (react-hook-form): chữ đang gõ nằm trong form, `ChatPage` không vẽ lại mỗi phím. */
@@ -323,13 +325,15 @@ export function useComposer({
     setError('');
     const asViewOnce = viewOnce && attachments.length === 1;
     setViewOnce(false);
+    // Text over the BE limit becomes several messages: the first part goes out as below, the rest follow as text messages
+    const [text = '', ...moreText] = splitLongMessage(content, MESSAGE_CONTENT_MAX);
     // Ảnh xem 1 lần không kèm chữ (BE từ chối) nên chữ đi thành tin riêng ngay sau ảnh
-    const textAfterViewOnce = asViewOnce && Boolean(content) && filesToSend.length === 0;
+    const textAfterViewOnce = asViewOnce && Boolean(text) && filesToSend.length === 0;
     // Ảnh (một tấm hoặc album) là một tin, mỗi tệp một tin; chữ + trả lời đi kèm tin cuối cùng
     const last = filesToSend.length === 0 && !textAfterViewOnce;
     if (attachments.length) {
       sendTimed({
-        content: last ? content : '',
+        content: last ? text : '',
         replyTo: last ? reply : null,
         images: attachments,
         ...(asViewOnce ? { viewOnce: true } : {}),
@@ -338,14 +342,16 @@ export function useComposer({
     filesToSend.forEach((fileItem, index) => {
       const isLastOverall = index === filesToSend.length - 1;
       sendTimed({
-        content: isLastOverall ? content : '',
+        content: isLastOverall ? text : '',
         replyTo: isLastOverall ? reply : null,
         file: { blob: fileItem.file, name: fileItem.file.name },
       });
     });
     if ((attachments.length === 0 || textAfterViewOnce) && filesToSend.length === 0) {
-      sendTimed({ content, replyTo: reply });
+      sendTimed({ content: text, replyTo: reply });
     }
+    // Same send queue per room (useSendMessage scope), so the parts arrive in order
+    moreText.forEach((part) => sendTimed({ content: part, replyTo: null }));
   }
 
   async function sendRich(rich: RichPayload) {

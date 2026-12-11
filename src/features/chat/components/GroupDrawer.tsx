@@ -25,7 +25,6 @@ import { api, fileSrc } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { CopyableImage } from '@/components/CopyableImage';
 import { UserAvatar } from '@/components/UserAvatar';
-import { avatarCoverGradient } from '@/lib/avatar';
 import { compressImage } from '@/lib/image';
 import { useCloseFriendActions, useIsCloseFriend } from '../hooks/useCloseFriends';
 import type { useRoomPrefs } from '../hooks/useRoomPrefs';
@@ -349,10 +348,7 @@ export function GroupDrawer({
       ) : room ? (
         <div className="group-scroll">
           <div className="group-card group-hero-card">
-            <div
-              className="group-cover"
-              style={!isCloud ? { background: avatarCoverGradient(roomLabel) } : undefined}
-            >
+            <div className="group-cover">
               <button type="button" className="group-pane-close" onClick={onClose} aria-label="Đóng">
                 <CloseOutlined />
               </button>
@@ -371,7 +367,7 @@ export function GroupDrawer({
                 zoomTitle={isGroup ? 'Xem ảnh nhóm' : 'Xem ảnh đại diện'}
                 onUpload={canEditInfo ? (file) => void onAvatar(file) : undefined}
                 uploadTitle="Đổi ảnh nhóm"
-                style={isCloud ? { background: '#0084ff' } : undefined}
+                style={isCloud ? { background: 'var(--ui-primary)' } : undefined}
               />
               {isCloud ? (
                 <>

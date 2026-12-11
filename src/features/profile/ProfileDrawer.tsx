@@ -1,5 +1,4 @@
 import {
-  LockOutlined,
   MailOutlined,
   TeamOutlined,
   UserOutlined,
@@ -27,7 +26,6 @@ import { can, P } from '@/lib/access';
 import { avatarCoverGradient } from '@/lib/avatar';
 import { compressImage } from '@/lib/image';
 import { notifyGranted, toggleNotify } from '@/lib/notify';
-import { syncPushSubscription } from '@/lib/push';
 import type { User } from '@/types';
 
 type Props = {
@@ -41,8 +39,6 @@ type Props = {
 
 type FormValues = {
   name: string;
-  currentPassword?: string;
-  password?: string;
 };
 
 export function ProfileDrawer({ open, user, onClose, onUpdated, onUnblock }: Props) {
@@ -68,11 +64,7 @@ export function ProfileDrawer({ open, user, onClose, onUpdated, onUnblock }: Pro
       setIsEditing(false);
       return;
     }
-    reset({
-      name: user.name,
-      currentPassword: '',
-      password: '',
-    });
+    reset({ name: user.name });
   }, [open, user, reset]);
 
   const freshName = meQuery.data?.name;
@@ -87,37 +79,21 @@ export function ProfileDrawer({ open, user, onClose, onUpdated, onUnblock }: Pro
   async function onFinish(values: FormValues) {
     setLoading(true);
     try {
-      // Email do admin cấp nên không gửi lên; chỉ đổi tên (khi được phép) và mật khẩu
-      const payload: {
-        name?: string;
-        password?: string;
-        currentPassword?: string;
-      } = {};
+      // Email do admin cấp nên không gửi lên; chỉ đổi tên (khi được phép)
+      const payload: { name?: string } = {};
       const nextName = values.name.trim();
       if (canRename && nextName && nextName !== profile.name) {
         payload.name = nextName;
       }
-      if (values.password?.trim()) {
-        payload.password = values.password.trim();
-        payload.currentPassword = values.currentPassword?.trim();
-      }
-      if (!payload.name && !payload.password) {
+      if (!payload.name) {
         message.info('Chưa có thay đổi nào.');
         setIsEditing(false);
         return;
       }
       const result = await api.updateProfile(payload);
-      if (payload.password) {
-        // Changing the password ends every session and opens a new one here: bind this device's push to it
-        void syncPushSubscription();
-      }
       queryClient.setQueryData(queryKeys.me, result.user);
       onUpdated(result);
-      reset({
-        name: result.user.name,
-        currentPassword: '',
-        password: '',
-      });
+      reset({ name: result.user.name });
       message.success('Đã lưu thông tin cá nhân.');
       setIsEditing(false);
     } catch (err) {
@@ -272,27 +248,6 @@ export function ProfileDrawer({ open, user, onClose, onUpdated, onUnblock }: Pro
               prefix={<TeamOutlined />}
             />
           </Form.Item>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Đổi mật khẩu (không bắt buộc)
-          </Typography.Text>
-          <FormField control={control} name="currentPassword" style={{ marginTop: 8 }}>
-            <Input.Password
-              prefix={<LockOutlined />}
-              placeholder="Mật khẩu hiện tại"
-              autoComplete="current-password"
-            />
-          </FormField>
-          <FormField
-            control={control}
-            name="password"
-            rules={{ minLength: { value: 6, message: 'Mật khẩu mới tối thiểu 6 ký tự' } }}
-          >
-            <Input.Password
-              prefix={<LockOutlined />}
-              placeholder="Mật khẩu mới"
-              autoComplete="new-password"
-            />
-          </FormField>
           <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
             <Button style={{ flex: 1 }} onClick={() => setIsEditing(false)}>
               Hủy

@@ -2,3 +2,6 @@ allowBuilds:
   electron: true
   electron-winstaller: false
   esbuild: true
+# react-filerobot-image-editor pins react-konva-utils 1.1.0, whose Html breaks under React StrictMode
+overrides:
+  react-konva-utils: 2.1.1

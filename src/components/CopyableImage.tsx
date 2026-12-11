@@ -3,6 +3,7 @@ import { Image, message as antMessage, type ImageProps } from 'antd';
 import { cloneElement, type ReactElement, type ReactNode } from 'react';
 import { copyImage } from '@/lib/clipboard';
 import { saveImage } from '@/lib/saveImage';
+import { EditImageAction } from './EditImageAction';
 
 async function copyWithToast(src: string) {
   try {
@@ -14,10 +15,13 @@ async function copyWithToast(src: string) {
 }
 
 /**
- * Thêm nút Sao chép + Tải về vào thanh công cụ khi phóng to ảnh. `info.image.url` là ảnh đang xem
+ * Thêm nút Sao chép + Tải về (+ Chỉnh sửa trong màn chat) vào thanh công cụ khi phóng to ảnh. `info.image.url` là ảnh đang xem
  * (ảnh đầy đủ `previewSrc` nếu có, trong album là ảnh hiện tại), nên dùng được cho cả `Image` lẫn `Image.PreviewGroup`
  */
-export function imageActionsRender(original: ReactElement, info: { image: { url: string } }) {
+export function imageActionsRender(
+  original: ReactElement,
+  info: { image: { url: string }; actions: { onClose: () => void } },
+) {
   const { className, children } = original.props as { className: string; children: ReactNode };
   const actionCls = `${className.split(' ')[0]}-action`;
   const src = info.image.url;
@@ -45,6 +49,7 @@ export function imageActionsRender(original: ReactElement, info: { image: { url:
     >
       <DownloadOutlined />
     </button>,
+    <EditImageAction key="edit" className={`${actionCls} ${actionCls}-edit`} src={src} onClose={info.actions.onClose} />,
   );
 }
 

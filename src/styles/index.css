@@ -67,40 +67,41 @@ body {
 /* Nút mở ngăn menu và ngăn AppMenuDrawer */
 .menu-btn {
   position: relative;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 12px;
-  background: var(--ui-bg-hover);
-  color: var(--ui-text);
-  font-size: 18px;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: var(--ui-text-2);
+  font-size: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background var(--ui-motion), color var(--ui-motion);
 }
 
 .menu-btn:hover {
-  background: var(--ui-border);
+  background: var(--ui-bg-hover);
+  color: var(--ui-text);
 }
 
 .menu-btn-dot {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 3px;
+  right: 3px;
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: var(--ui-badge-red);
-  border: 2px solid var(--ui-bg-hover);
-  transition: border-color 0.15s ease;
+  border: 2px solid var(--ui-bg-panel);
+  transition: border-color var(--ui-motion);
 }
 
 .menu-btn:hover .menu-btn-dot {
-  border-color: var(--ui-border);
+  border-color: var(--ui-bg-hover);
 }
 
 .chat-head .menu-btn {
@@ -1023,19 +1024,19 @@ button.app-menu-foot-item:hover {
 
 .room-item {
   width: 100%;
-  height: 68px;
+  height: 64px;
   padding: 0 10px;
   border: 0;
   background: transparent;
   display: flex;
   align-items: center;
   gap: 12px;
-  border-radius: 14px;
+  border-radius: var(--ui-radius-control);
   margin: 0;
   cursor: pointer;
   text-align: left;
   box-sizing: border-box;
-  transition: background 0.15s ease;
+  transition: background var(--ui-motion);
 }
 
 .room-item:not(.active):hover {
@@ -1043,7 +1044,8 @@ button.app-menu-foot-item:hover {
 }
 
 .room-item.active {
-  background: var(--ui-primary-deep);
+  background: var(--ui-room-active);
+  box-shadow: inset 3px 0 0 var(--ui-primary);
 }
 
 .room-avatar-wrap {
@@ -1080,7 +1082,7 @@ button.app-menu-foot-item:hover {
 }
 
 .room-name-row strong {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--ui-text);
   overflow: hidden;
@@ -1091,29 +1093,24 @@ button.app-menu-foot-item:hover {
 }
 
 .room-item.unread .room-name-row strong {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ui-text);
 }
 
 .room-item.active .room-name-row strong {
-  font-weight: 700;
-  color: #fff;
+  font-weight: 600;
 }
 
 .room-time {
-  font-size: 12px;
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--ui-text-time);
   flex-shrink: 0;
-  font-weight: normal;
 }
 
 .room-item.unread:not(.active) .room-time {
   color: var(--ui-primary-ink);
   font-weight: 600;
-}
-
-.room-item.active .room-time {
-  color: rgba(255, 255, 255, 0.92);
 }
 
 .room-bottom-row {
@@ -1148,15 +1145,6 @@ button.app-menu-foot-item:hover {
   color: var(--ui-text);
 }
 
-.room-item.active .room-preview-col small {
-  color: rgba(255, 255, 255, 0.92);
-}
-
-.room-item.active .room-pinned,
-.room-item.active .room-muted {
-  color: rgba(255, 255, 255, 0.85);
-}
-
 .room-badge {
   min-width: 18px;
   height: 18px;
@@ -1185,11 +1173,11 @@ button.app-menu-foot-item:hover {
 }
 
 .room-badge.muted {
-  background: #6b7280;
+  background: var(--ui-text-2);
 }
 
 .room-unread-dot.muted {
-  background: #6b7280;
+  background: var(--ui-text-2);
 }
 
 .profile-modal .ant-modal-content {
@@ -1271,8 +1259,6 @@ button.app-menu-foot-item:hover {
   height: 100%;
   overflow: hidden;
   background-color: var(--ui-chat-wall);
-  background-image: radial-gradient(circle, var(--ui-chat-dot) 1px, transparent 1.5px);
-  background-size: 22px 22px;
 }
 
 .chat-head {
@@ -1281,12 +1267,11 @@ button.app-menu-foot-item:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 68px;
-  min-height: 68px;
-  padding: 0 16px;
-  background: var(--ui-glass);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 1px 0 rgba(16, 24, 40, 0.06);
+  height: 60px;
+  min-height: 60px;
+  padding: 0 12px 0 16px;
+  background: var(--ui-bg-panel);
+  box-shadow: 0 1px 0 var(--ui-border);
 }
 
 .chat-head-info {
@@ -1320,8 +1305,9 @@ button.app-menu-foot-item:hover {
 }
 
 .chat-head-name {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
+  letter-spacing: var(--ui-tracking-tight);
   color: var(--ui-text);
 }
 
@@ -1335,7 +1321,7 @@ button.app-menu-foot-item:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 48px;
+  height: 44px;
   padding: 0 16px;
   border-bottom: 1px solid var(--ui-border);
   background: var(--ui-bg-panel);
@@ -1369,9 +1355,9 @@ button.app-menu-foot-item:hover {
 }
 
 .pin-bar-main .anticon {
-  color: var(--ui-primary);
+  color: var(--ui-text-2);
   flex-shrink: 0;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .pin-bar-count {
@@ -1427,8 +1413,6 @@ button.app-menu-foot-item:hover {
   flex-direction: column;
   gap: 2px;
   background-color: var(--ui-chat-wall);
-  background-image: radial-gradient(circle, var(--ui-chat-dot) 1px, transparent 1.5px);
-  background-size: 22px 22px;
 }
 
 /* Nút xuống tin mới nhất: dính góc dưới khung tin khi đang kéo lên xem tin cũ. Cao 0 để không đẩy nội dung;
@@ -1451,7 +1435,7 @@ button.app-menu-foot-item:hover {
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  max-width: 66%;
+  max-width: 70%;
   min-width: 0;
 }
 
@@ -1462,6 +1446,11 @@ button.app-menu-foot-item:hover {
 
 .row.theirs {
   align-self: flex-start;
+}
+
+/* Tin đầu cụm (đổi người gửi hoặc cách >5 phút): tách cụm trước 12px (2px gap + 10px) */
+.row.first:not(:first-child) {
+  margin-top: 10px;
 }
 
 .avatar-spacer {
@@ -1483,19 +1472,20 @@ button.app-menu-foot-item:hover {
 .who-line {
   color: var(--ui-text-2);
   font-size: 12px;
+  font-weight: 600;
   padding: 0 4px;
 }
 
 .bubble {
   max-width: 100%;
-  padding: 9px 14px;
-  border-radius: 20px;
-  background: var(--ui-bg-panel);
+  padding: 8px 12px;
+  border-radius: var(--ui-radius-bubble);
+  background: var(--ui-bubble-theirs);
   border: 0;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+  box-shadow: none;
   color: var(--ui-text);
   font-size: 14.5px;
-  line-height: 21px;
+  line-height: 1.5;
   box-sizing: border-box;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -1510,41 +1500,40 @@ button.app-menu-foot-item:hover {
 }
 
 .row.mine .bubble {
-  background: var(--ui-primary-deep);
-  color: #fff;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+  background: var(--ui-bubble-mine);
+  color: var(--ui-text);
 }
 
 .row.theirs:where(.first.last) .bubble {
-  border-radius: 20px;
+  border-radius: var(--ui-radius-bubble);
 }
 
 .row.theirs:where(.first:not(.last)) .bubble {
-  border-radius: 20px 20px 20px 6px;
+  border-radius: var(--ui-radius-bubble) var(--ui-radius-bubble) var(--ui-radius-bubble) var(--ui-radius-tail);
 }
 
 .row.theirs:where(:not(.first):not(.last)) .bubble {
-  border-radius: 6px 20px 20px 6px;
+  border-radius: var(--ui-radius-tail) var(--ui-radius-bubble) var(--ui-radius-bubble) var(--ui-radius-tail);
 }
 
 .row.theirs:where(.last:not(.first)) .bubble {
-  border-radius: 6px 20px 20px 20px;
+  border-radius: var(--ui-radius-tail) var(--ui-radius-bubble) var(--ui-radius-bubble) var(--ui-radius-bubble);
 }
 
 .row.mine:where(.first.last) .bubble {
-  border-radius: 20px;
+  border-radius: var(--ui-radius-bubble);
 }
 
 .row.mine:where(.first:not(.last)) .bubble {
-  border-radius: 20px 20px 6px 20px;
+  border-radius: var(--ui-radius-bubble) var(--ui-radius-bubble) var(--ui-radius-tail) var(--ui-radius-bubble);
 }
 
 .row.mine:where(:not(.first):not(.last)) .bubble {
-  border-radius: 20px 6px 6px 20px;
+  border-radius: var(--ui-radius-bubble) var(--ui-radius-tail) var(--ui-radius-tail) var(--ui-radius-bubble);
 }
 
 .row.mine:where(.last:not(.first)) .bubble {
-  border-radius: 20px 6px 20px 20px;
+  border-radius: var(--ui-radius-bubble) var(--ui-radius-tail) var(--ui-radius-bubble) var(--ui-radius-bubble);
 }
 
 .row.agent .bubble {
@@ -1565,6 +1554,48 @@ button.app-menu-foot-item:hover {
   font-size: 11px;
   color: var(--ui-text-time);
   line-height: 1.2;
+}
+
+/* Giờ nằm trong bong bóng chữ, góc dưới phải: chữ ngắn thì cùng dòng, chữ dài thì xuống dòng mới */
+.bubble.has-inline-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: 8px;
+}
+
+.bubble.has-inline-time > .reply-quote {
+  flex: 1 0 100%;
+}
+
+.bubble.has-inline-time > .rich-text,
+.bubble.has-inline-time > .recalled-text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.bubble-time {
+  margin-left: auto;
+  padding: 0;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ui-text-time);
+  white-space: nowrap;
+  position: relative;
+  top: -3px;
+}
+
+/* Ảnh không kèm chữ: giờ nổi trên góc ảnh */
+.bubble.has-image > .bubble-time {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  top: auto;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  pointer-events: none;
 }
 
 .row.mine .msg-time {
@@ -1644,6 +1675,7 @@ button.app-menu-foot-item:hover {
 
 .row .bubble.has-image,
 .row.mine .bubble.has-image {
+  position: relative;
   padding: 0;
   background: transparent;
   box-shadow: none;
@@ -1664,18 +1696,16 @@ button.app-menu-foot-item:hover {
 }
 
 .row .bubble.has-image.has-text > .rich-text {
-  padding: 9px 14px;
-  border-radius: 18px;
-  background: var(--ui-bg-panel);
+  padding: 8px 12px;
+  border-radius: var(--ui-radius-bubble);
+  background: var(--ui-bubble-theirs);
   color: var(--ui-text);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
   max-width: 100%;
 }
 
 .row.mine .bubble.has-image.has-text > .rich-text {
-  background: var(--ui-primary-deep);
-  color: #fff;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+  background: var(--ui-bubble-mine);
+  color: var(--ui-text);
 }
 
 .row.theirs.tagged .bubble.has-image.has-text > .rich-text {
@@ -1774,7 +1804,7 @@ button.app-menu-foot-item:hover {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 20px 16px;
+  padding: 0 16px 18px;
   border-top: 0;
   background: transparent;
   overflow: visible;
@@ -1904,29 +1934,29 @@ button.app-menu-foot-item:hover {
 }
 
 .composer-plus-btn.ant-btn {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--ui-radius-control);
   border: 0;
-  background: var(--ui-primary-soft);
-  color: var(--ui-primary-ink);
+  background: transparent;
+  color: var(--ui-text-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   box-shadow: none;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background var(--ui-motion), color var(--ui-motion);
 }
 
 .composer-plus-btn.ant-btn .anticon {
-  font-size: 20px;
+  font-size: 18px;
 }
 
 .composer-plus-btn.ant-btn:not(:disabled):hover {
-  background: var(--ui-primary-soft);
-  color: var(--ui-primary-ink);
+  background: var(--ui-fill-hover);
+  color: var(--ui-text);
 }
 
 .composer-plus-btn.ant-btn:disabled {
@@ -1942,21 +1972,21 @@ button.app-menu-foot-item:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: var(--ui-radius-control);
   border: 0;
   background: transparent;
   color: var(--ui-text-2);
   box-shadow: none;
   flex-shrink: 0;
-  transition: all 0.15s ease;
+  transition: background var(--ui-motion), color var(--ui-motion);
 }
 
 .composer-tool.ant-btn .anticon {
-  font-size: 20px;
+  font-size: 18px;
 }
 
 .composer-tool.ant-btn:not(:disabled):hover {
-  background: var(--ui-bg-hover);
+  background: var(--ui-fill-hover);
   color: var(--ui-text);
 }
 
@@ -1966,29 +1996,53 @@ button.app-menu-foot-item:hover {
 }
 
 .composer-voice-btn.ant-btn {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
   border-radius: 50%;
+  background: var(--ui-primary);
+  color: #fff;
+}
+
+.composer-tool.composer-voice-btn.ant-btn:not(:disabled):hover {
+  background: var(--ui-primary-hover);
+  color: #fff;
 }
 
 .composer-pill {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-end;
+  gap: 2px;
   width: 100%;
-  min-height: 56px;
-  padding: 6px;
-  border-radius: 28px;
+  min-height: 48px;
+  padding: 5px 6px;
+  border-radius: 24px;
   background: var(--ui-bg-panel);
-  box-shadow: var(--ui-shadow-float);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow-1);
   box-sizing: border-box;
+  transition: border-color var(--ui-motion);
+}
+
+.composer-pill:focus-within {
+  border-color: var(--ui-border-strong);
+}
+
+/* Gợi ý phím tắt chỉ hiện khi đang gõ; nằm trong khoảng đệm dưới nên không đẩy khung chat */
+.composer-hint {
+  position: absolute;
+  left: 40px;
+  bottom: 3px;
+  font-size: 11px;
+  line-height: 12px;
+  color: var(--ui-text-2);
+  pointer-events: none;
 }
 
 .composer-send.ant-btn {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -1998,21 +2052,20 @@ button.app-menu-foot-item:hover {
   background: transparent;
   box-shadow: none;
   color: var(--ui-text-3);
-  transition: background 0.15s ease, color 0.15s ease;
-  flex-shrink: 0;
+  transition: background var(--ui-motion), color var(--ui-motion);
 }
 
 .composer-send.ant-btn .anticon {
-  font-size: 20px;
+  font-size: 17px;
 }
 
 .composer-send.ant-btn.can-send {
-  background: var(--ui-primary-deep);
+  background: var(--ui-primary);
   color: #fff;
 }
 
 .composer-send.ant-btn.can-send:not(:disabled):hover {
-  background: var(--ui-primary-ink);
+  background: var(--ui-primary-hover);
   color: #fff;
 }
 
@@ -2147,32 +2200,30 @@ button.app-menu-foot-item:hover {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
-  justify-self: start;
+  gap: 1px;
   max-width: 100%;
-  margin: 0 0 -12px;
-  padding: 0;
+  margin: 0 0 6px;
+  padding: 5px 10px;
   border: 0;
-  background: transparent;
+  border-left: 3px solid var(--ui-primary);
+  border-radius: 6px;
+  background: var(--ui-quote-bg);
   text-align: left;
   cursor: pointer;
-  position: relative;
-  z-index: 0;
+  box-sizing: border-box;
 }
 
 .row.mine .reply-quote {
-  align-items: flex-end;
-  justify-self: end;
-  text-align: right;
+  background: var(--ui-primary-softer);
 }
 
 .reply-quote-head {
   display: block;
   max-width: 100%;
-  padding: 0 4px;
   font-size: 12px;
-  line-height: 1.3;
-  color: var(--ui-text-2);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ui-primary-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2182,11 +2233,8 @@ button.app-menu-foot-item:hover {
   display: block;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 6px 12px 14px;
-  border-radius: 16px;
-  background: var(--ui-quote-bg);
-  color: var(--ui-text-body);
-  font-size: 13px;
+  color: var(--ui-text-2);
+  font-size: 12.5px;
   line-height: 18px;
   white-space: nowrap;
   overflow: hidden;
@@ -2196,9 +2244,9 @@ button.app-menu-foot-item:hover {
 /* Trả lời tin ảnh: ảnh mờ thay chữ "[Ảnh]", bong bóng trả lời đè lên mép dưới như khung chữ */
 .reply-quote-image {
   display: block;
-  width: 112px;
-  height: 112px;
-  border-radius: 16px;
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
   overflow: hidden;
   background: var(--ui-quote-bg);
 }
@@ -2208,12 +2256,12 @@ button.app-menu-foot-item:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.5;
-  transition: opacity 0.15s ease;
+  opacity: 0.85;
+  transition: opacity var(--ui-motion);
 }
 
 .reply-quote:hover .reply-quote-image img {
-  opacity: 0.7;
+  opacity: 1;
 }
 
 .recalled-text {
@@ -2227,8 +2275,8 @@ button.app-menu-foot-item:hover {
 }
 
 .row.mine .bubble.recalled {
-  background: #dbe4f0;
-  color: var(--ui-text-body);
+  background: var(--ui-primary-softer);
+  color: var(--ui-text-2);
 }
 
 .pin-mark {
@@ -2257,8 +2305,8 @@ button.app-menu-foot-item:hover {
   }
   15%,
   65% {
-    background: rgba(0, 132, 255, 0.14);
-    box-shadow: 0 0 0 6px rgba(0, 132, 255, 0.14);
+    background: color-mix(in srgb, var(--ui-primary) 14%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--ui-primary) 14%, transparent);
   }
 }
 
@@ -2379,25 +2427,25 @@ button.app-menu-foot-item:hover {
 
 .group-cover {
   position: relative;
-  height: 96px;
-  background: var(--ui-primary-soft);
+  height: 56px;
+  background: transparent;
   flex-shrink: 0;
 }
 
 .group-cover .group-pane-close {
   top: 12px;
   right: 12px;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.7);
-  color: var(--ui-text);
-  font-size: 16px;
-  transition: background 0.15s ease;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: var(--ui-text-2);
+  font-size: 15px;
+  transition: background var(--ui-motion);
 }
 
 .group-cover .group-pane-close:hover {
-  background: var(--ui-glass);
+  background: var(--ui-fill-hover);
   color: var(--ui-text);
 }
 
@@ -2501,41 +2549,47 @@ button.app-menu-foot-item:hover {
 }
 
 .info-action {
-  flex: 0 0 calc((100% - 24px) / 4);
+  flex: 1 1 0;
+  max-width: 96px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  background: transparent;
+  gap: 2px;
+  background: var(--ui-fill-hover);
   border: 0;
+  border-radius: var(--ui-radius-control);
   cursor: pointer;
-  padding: 0;
+  padding: 8px 4px;
   color: var(--ui-text);
+  transition: background var(--ui-motion);
 }
 
 .info-action:hover .info-action-btn {
-  background: var(--ui-border);
+  background: transparent;
+}
+
+.info-action:hover {
+  background: var(--ui-fill-active);
 }
 
 .info-action-btn {
-  width: 44px;
-  height: 44px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  background: var(--ui-bg-hover);
+  background: transparent;
   color: var(--ui-text);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
-  transition: background 0.15s ease;
+  font-size: 17px;
 }
 
 .info-action-label {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--ui-text-2);
   text-align: center;
-  max-width: 76px;
+  max-width: 88px;
   line-height: 1.25;
 }
 
@@ -3934,16 +3988,16 @@ button.app-menu-foot-item:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
+  padding: 1px 7px;
   border-radius: 999px;
-  border: 0;
+  border: 2px solid var(--ui-chat-wall);
   background: var(--ui-bg-panel);
-  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.16);
+  box-shadow: var(--ui-shadow-1);
   color: var(--ui-text);
   font-size: 12px;
   cursor: pointer;
   line-height: 1.2;
-  transition: all 0.15s ease;
+  transition: background var(--ui-motion);
 }
 
 .react-pill:hover {
@@ -3951,10 +4005,9 @@ button.app-menu-foot-item:hover {
 }
 
 .react-pill.mine {
-  background: var(--ui-bg-panel);
+  background: var(--ui-primary-soft);
   color: var(--ui-primary-ink);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.16);
 }
 
 .react-pill-emoji {
@@ -4207,8 +4260,9 @@ button.app-menu-foot-item:hover {
 
 .sidebar-title {
   margin: 0;
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: var(--ui-tracking-tight);
   line-height: 1.2;
   color: var(--ui-text);
   flex: 1;
@@ -4221,24 +4275,24 @@ button.app-menu-foot-item:hover {
 .sidebar-head-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .sidebar-icon-btn {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--ui-radius-control);
   background: transparent;
   color: var(--ui-text-2);
-  font-size: 18px;
+  font-size: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background var(--ui-motion), color var(--ui-motion);
 }
 
 .sidebar-icon-btn:hover {
@@ -4247,23 +4301,23 @@ button.app-menu-foot-item:hover {
 }
 
 .sidebar-new-chat-btn {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: var(--ui-primary-deep);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-primary);
   color: #fff;
-  font-size: 18px;
+  font-size: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background var(--ui-motion);
 }
 
 .sidebar-new-chat-btn:hover {
-  background: var(--ui-primary-ink);
+  background: var(--ui-primary-hover);
 }
 
 .sidebar-head-search {
@@ -4272,11 +4326,11 @@ button.app-menu-foot-item:hover {
 
 .sidebar-head-search .sidebar-search-input.ant-input-affix-wrapper {
   width: 100%;
-  height: 42px;
-  padding: 0 12px 0 14px;
+  height: 36px;
+  padding: 0 10px 0 12px;
   background: var(--ui-bg-hover);
   border: 0;
-  border-radius: 21px;
+  border-radius: var(--ui-radius-control);
   box-shadow: none;
   font-size: 14px;
 }
@@ -4314,7 +4368,7 @@ button.app-menu-foot-item:hover {
 .online-strip-title {
   font-size: 12px;
   font-weight: 600;
-  color: var(--ui-text-time);
+  color: var(--ui-text-2);
   margin-bottom: 8px;
 }
 
@@ -4334,8 +4388,8 @@ button.app-menu-foot-item:hover {
 }
 
 .online-strip-item {
-  width: 64px;
-  flex: 0 0 64px;
+  width: 72px;
+  flex: 0 0 72px;
   padding: 2px 0;
   border: 0;
   background: transparent;
@@ -4344,8 +4398,8 @@ button.app-menu-foot-item:hover {
   align-items: center;
   gap: 5px;
   cursor: pointer;
-  border-radius: 10px;
-  transition: background 0.15s ease;
+  border-radius: var(--ui-radius-control);
+  transition: background var(--ui-motion);
 }
 
 .online-strip-item:hover {
@@ -4422,7 +4476,7 @@ button.app-menu-foot-item:hover {
 }
 
 .note-bubble {
-  max-width: 64px;
+  max-width: 72px;
   padding: 4px 7px;
   border-radius: 12px;
   background: var(--ui-bg-panel);
@@ -4451,7 +4505,7 @@ button.app-menu-foot-item:hover {
 }
 
 .note-bubble.placeholder {
-  color: var(--ui-text-3);
+  color: var(--ui-text-2);
 }
 
 /* Ghi chú chỉ cho bạn thân: viền xanh lá + ngôi sao ở góc (kiểu Instagram) */
@@ -4902,14 +4956,14 @@ button.app-menu-foot-item:hover {
 }
 
 .group-add-btn {
-  color: #0084ff;
+  color: var(--ui-primary);
   border: 1px dashed var(--ui-border-strong);
   margin-bottom: 8px;
   border-radius: 8px;
 }
 
 .group-add-btn:hover {
-  border-color: #0084ff;
+  border-color: var(--ui-primary);
   background: var(--ui-primary-softer);
 }
 
@@ -5119,14 +5173,15 @@ button.app-menu-foot-item:hover {
 
 /* Tin hệ thống & Vạch ngày */
 .system-notice {
-  padding: 4px 12px;
-  background: var(--ui-overlay-hover);
+  padding: 0 12px;
+  background: transparent;
   color: var(--ui-text-2);
   font-size: 12px;
-  border-radius: 12px;
+  line-height: 1.5;
   text-align: center;
   margin: 12px auto;
   width: fit-content;
+  max-width: 80%;
 }
 
 .system-notice-link {
@@ -5149,18 +5204,19 @@ button.app-menu-foot-item:hover {
   z-index: 4;
   display: flex;
   justify-content: center;
-  margin: 12px 0;
+  margin: 16px 0;
   text-align: center;
   pointer-events: none;
 }
 
 .date-divider span {
-  padding: 4px 12px;
+  padding: 3px 10px;
   background: var(--ui-glass);
-  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
-  color: var(--ui-text-body);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--ui-shadow-1);
+  color: var(--ui-text-2);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   border-radius: 999px;
   display: inline-block;
 }
@@ -5169,8 +5225,8 @@ button.app-menu-foot-item:hover {
 .drop-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(0, 132, 255, 0.08);
-  border: 2px dashed #0084ff;
+  background: color-mix(in srgb, var(--ui-primary) 8%, transparent);
+  border: 2px dashed var(--ui-primary);
   border-radius: 8px;
   z-index: 50;
   display: flex;
@@ -5182,7 +5238,7 @@ button.app-menu-foot-item:hover {
 .drop-overlay span {
   font-size: 20px;
   font-weight: 600;
-  color: #0084ff;
+  color: var(--ui-primary);
 }
 
 /* Album ảnh */
@@ -5309,7 +5365,7 @@ button.app-menu-foot-item:hover {
 
 .voice-fill {
   height: 100%;
-  background: #0084ff;
+  background: var(--ui-primary);
   border-radius: 3px;
   transition: width 0.1s linear;
 }
@@ -5321,28 +5377,6 @@ button.app-menu-foot-item:hover {
   white-space: nowrap;
 }
 
-.row.mine .voice-play-btn.ant-btn {
-  background: var(--ui-bg-panel);
-  color: var(--ui-primary-deep);
-}
-
-.row.mine .voice-play-btn.ant-btn:hover {
-  background: var(--ui-glass);
-  color: var(--ui-primary-deep);
-}
-
-.row.mine .voice-track {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-.row.mine .voice-fill {
-  background: var(--ui-bg-panel);
-}
-
-.row.mine .voice-time {
-  color: rgba(255, 255, 255, 0.88);
-}
-
 /* Menu hội thoại */
 .room-item-wrap {
   position: relative;
@@ -5351,14 +5385,13 @@ button.app-menu-foot-item:hover {
 
 .room-item-more {
   position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: 8px;
+  top: 10px;
   width: 28px;
   height: 28px;
-  border-radius: 50%;
-  border: 1px solid var(--ui-border);
-  background: var(--ui-bg-panel);
+  border-radius: var(--ui-radius-control);
+  border: 0;
+  background: transparent;
   color: var(--ui-text-2);
   cursor: pointer;
   display: flex;
@@ -5366,8 +5399,7 @@ button.app-menu-foot-item:hover {
   justify-content: center;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease, background 0.15s ease;
-  box-shadow: var(--ui-shadow-1);
+  transition: opacity var(--ui-motion), background var(--ui-motion);
   z-index: 2;
 }
 
@@ -5376,13 +5408,24 @@ button.app-menu-foot-item:hover {
     opacity: 1;
     pointer-events: auto;
   }
+
+  /* Nút ⋮ đứng đúng chỗ giờ: ẩn giờ đi để hai thứ không đè lên nhau */
+  .room-item-wrap:hover .room-time {
+    visibility: hidden;
+  }
 }
 
-.room-item-wrap:focus-within .room-item-more,
+.room-item-wrap:has(:focus-visible) .room-item-more,
 .room-item-more.ant-dropdown-open,
 .room-item-more[aria-expanded='true'] {
   opacity: 1;
   pointer-events: auto;
+}
+
+.room-item-wrap:has(:focus-visible) .room-time,
+.room-item-wrap:has(.room-item-more.ant-dropdown-open) .room-time,
+.room-item-wrap:has(.room-item-more[aria-expanded='true']) .room-time {
+  visibility: hidden;
 }
 
 .room-item-more:hover {
@@ -5406,18 +5449,14 @@ button.app-menu-foot-item:hover {
 
   .room-item-more {
     right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
     width: 32px;
     height: 32px;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
     opacity: 1;
     pointer-events: auto;
   }
 
-  .room-item-wrap:has(.room-item.active) .room-item-more {
-    color: rgba(255, 255, 255, 0.85);
-  }
 }
 
 .room-pinned {
@@ -5452,20 +5491,20 @@ button.app-menu-foot-item:hover {
 
 .room-filter-tab,
 .room-filter-more {
-  height: 32px;
-  padding: 0 11px;
-  background: var(--ui-bg-hover);
+  height: 30px;
+  padding: 0 10px;
+  background: transparent;
   border: 0;
-  border-radius: 16px;
+  border-radius: 999px;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--ui-text-body);
+  font-weight: 500;
+  color: var(--ui-text-2);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background var(--ui-motion), color var(--ui-motion);
 }
 
 .room-filter-more {
@@ -5481,14 +5520,15 @@ button.app-menu-foot-item:hover {
 
 .room-filter-tab:hover,
 .room-filter-more:hover {
-  background: var(--ui-border);
+  background: var(--ui-fill-hover);
   color: var(--ui-text);
 }
 
 .room-filter-tab.active,
 .room-filter-more.active {
-  background: #0b1220;
-  color: #fff;
+  background: var(--ui-fill-active);
+  color: var(--ui-text);
+  font-weight: 600;
 }
 
 .room-filter-badge {
@@ -5497,17 +5537,12 @@ button.app-menu-foot-item:hover {
   line-height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--ui-primary-deep);
+  background: var(--ui-primary);
   color: #fff;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
   box-sizing: border-box;
-}
-
-.room-filter-tab.active .room-filter-badge {
-  background: rgba(255, 255, 255, 0.22);
-  color: #fff;
 }
 
 .room-label-dot {
@@ -5582,7 +5617,7 @@ button.app-menu-foot-item:hover {
 }
 
 .label-palette-btn.selected {
-  border-color: #0084ff;
+  border-color: var(--ui-primary);
 }
 
 .label-add-row {
@@ -5717,24 +5752,19 @@ button.app-menu-foot-item:hover {
   border-radius: 4px;
 }
 
-.row.mine .rt-inline-code {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-}
-
 .rt-list {
   padding-left: 20px;
   margin: 4px 0;
 }
 
 .rich-text a {
-  color: #0084ff;
+  color: var(--ui-primary-ink);
   word-break: break-all;
 }
 
 .row.mine .bubble a:not(.link-card):not(.file-card),
 .row.mine .rich-text a {
-  color: #fff;
+  color: var(--ui-primary-ink);
   text-decoration: underline;
 }
 
@@ -6307,11 +6337,11 @@ button.app-menu-foot-item:hover {
 }
 
 .poll-option:hover {
-  border-color: #0084ff;
+  border-color: var(--ui-primary);
 }
 
 .poll-option.mine {
-  border-color: #0084ff;
+  border-color: var(--ui-primary);
 }
 
 .poll-bar {
@@ -6361,7 +6391,7 @@ button.app-menu-foot-item:hover {
 .poll-count {
   font-size: 12px;
   font-weight: 600;
-  color: #0084ff;
+  color: var(--ui-primary);
   padding: 0 4px;
   cursor: pointer;
 }
@@ -6514,7 +6544,7 @@ button.app-menu-foot-item:hover {
 }
 
 .poll-closed .poll-option.mine:hover {
-  border-color: #0084ff;
+  border-color: var(--ui-primary);
 }
 
 /* Bảng tin nhóm */
@@ -6547,7 +6577,7 @@ button.app-menu-foot-item:hover {
   margin-left: 6px;
   padding: 0 4px;
   font-size: 10px;
-  color: #0084ff;
+  color: var(--ui-primary);
   background-color: var(--ui-primary-soft);
   border-radius: 4px;
 }
@@ -6676,11 +6706,11 @@ button.app-menu-foot-item:hover {
 }
 
 .select-line:hover {
-  background: rgba(0, 132, 255, 0.06);
+  background: color-mix(in srgb, var(--ui-primary) 6%, transparent);
 }
 
 .select-line.selected {
-  background: rgba(0, 132, 255, 0.12);
+  background: color-mix(in srgb, var(--ui-primary) 12%, transparent);
 }
 
 .select-line-body {
@@ -7236,6 +7266,11 @@ button.app-menu-foot-item:hover {
   animation: messages-opening-in 0.2s ease 0.25s both;
 }
 
+/* Phòng chưa có tin: màn trống nằm giữa khung chat */
+.messages > .ui-empty {
+  margin: auto;
+}
+
 @keyframes messages-opening-in {
   from {
     opacity: 0;
@@ -7557,7 +7592,7 @@ button.app-menu-foot-item:hover {
 }
 
 .tasks-range-button:hover {
-  color: #0084ff;
+  color: var(--ui-primary);
 }
 
 /* Ô chọn ngày gốc nằm dưới dải ngày để bảng chọn mở đúng chỗ */
@@ -7941,7 +7976,7 @@ button.app-menu-foot-item:hover {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 132, 255, 0.35);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ui-primary) 35%, transparent);
   pointer-events: none;
 }
 
@@ -8237,7 +8272,7 @@ button.task-peek-title.editable:focus-visible .anticon {
   padding: 0;
   border: 0;
   background: none;
-  color: #0084ff;
+  color: var(--ui-primary);
   font-size: 12px;
   cursor: pointer;
 }
@@ -8275,8 +8310,8 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 .task-peek-due-quick button:hover {
-  border-color: #0084ff;
-  color: #0084ff;
+  border-color: var(--ui-primary);
+  color: var(--ui-primary);
 }
 
 .task-peek-edit-actions {
@@ -8472,7 +8507,7 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 .task-cal-more:hover {
-  color: #0084ff;
+  color: var(--ui-primary);
 }
 
 .task-cal-more-list {
@@ -9013,32 +9048,32 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 .chat-head-actions .chat-head-btn.ant-btn {
-  width: 44px;
-  height: 44px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  color: var(--ui-primary-ink);
+  border-radius: var(--ui-radius-control);
+  color: var(--ui-text-2);
   background: transparent;
   border: 0;
   box-shadow: none;
-  transition: all 0.15s ease;
+  transition: background var(--ui-motion), color var(--ui-motion);
 }
 
 .chat-head-actions .chat-head-btn.ant-btn .anticon {
-  font-size: 18px;
+  font-size: 17px;
 }
 
 .chat-head-actions .chat-head-btn.ant-btn:not(:disabled):hover {
-  background: var(--ui-bg-hover);
-  color: var(--ui-primary-ink);
+  background: var(--ui-fill-hover);
+  color: var(--ui-text);
 }
 
 .chat-head-actions .chat-head-btn.ant-btn.active:not(:disabled) {
-  background: var(--ui-primary-soft);
-  color: var(--ui-primary-ink);
+  background: var(--ui-fill-active);
+  color: var(--ui-text);
 }
 
 .chat-head-actions .chat-head-btn.ant-btn:disabled {
@@ -9216,7 +9251,7 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 .room-item.active .room-last-seen {
-  border-color: var(--ui-primary-deep);
+  border-color: var(--ui-room-active);
 }
 
 .profile-last-seen {
@@ -9255,7 +9290,7 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 .room-item.active .ua-online {
-  border-color: var(--ui-primary-deep);
+  border-color: var(--ui-room-active);
 }
 
 .ua-trigger {
@@ -9282,7 +9317,7 @@ button.task-peek-title.editable:focus-visible .anticon {
 
 .ua-trigger:hover .ant-avatar {
   transform: scale(1.04);
-  box-shadow: 0 0 0 2px var(--ui-primary), 0 6px 16px rgba(0, 132, 255, 0.18);
+  box-shadow: 0 0 0 2px var(--ui-primary), 0 6px 16px color-mix(in srgb, var(--ui-primary) 18%, transparent);
 }
 
 .ua-wrap.is-framed > .ua-trigger:hover .ant-avatar {
@@ -9330,7 +9365,7 @@ button.task-peek-title.editable:focus-visible .anticon {
   place-items: center;
   font-size: 13px;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 132, 255, 0.28);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ui-primary) 28%, transparent);
   transition: background 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -9360,8 +9395,7 @@ button.task-peek-title.editable:focus-visible .anticon {
   transition: background 0.3s ease;
 }
 
-.profile-cover::after,
-.group-cover::after {
+.profile-cover::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -9576,10 +9610,9 @@ button.task-peek-title.editable:focus-visible .anticon {
   width: 248px;
   max-width: 100%;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--ui-radius-card);
   background: var(--ui-bg-panel);
   border: 1px solid var(--ui-border);
-  box-shadow: var(--ui-shadow-card);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -9657,9 +9690,20 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 .rich-call-btn.ant-btn {
-  border-radius: 10px;
+  border-radius: var(--ui-radius-control);
   font-weight: 600;
   height: 32px;
+}
+
+.rich-call-btn.ant-btn-default {
+  background: var(--ui-fill-hover);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.rich-call-btn.ant-btn-default:not(:disabled):hover {
+  background: var(--ui-fill-active);
+  border-color: transparent;
 }
 
 .rich-call-card.is-active .rich-call-btn.ant-btn-primary {
@@ -9813,8 +9857,8 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 .call-action-circle.is-audio-only .anticon {
-  background: #0084ff;
-  box-shadow: 0 8px 20px rgba(0, 132, 255, 0.36);
+  background: var(--ui-primary);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--ui-primary) 36%, transparent);
 }
 
 .call-action-circle small {
@@ -10053,7 +10097,7 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 .call-tile.is-pinned {
-  border-color: #0084ff;
+  border-color: var(--ui-primary);
 }
 
 .call-tile-video {
@@ -10149,7 +10193,7 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 .call-tile-pin.is-active {
-  background: #0084ff;
+  background: var(--ui-primary);
   color: #ffffff;
 }
 
@@ -10246,7 +10290,7 @@ button.task-peek-title.editable:focus-visible .anticon {
 }
 
 .call-ctrl-btn.is-active {
-  background: #0084ff;
+  background: var(--ui-primary);
   color: #ffffff;
 }
 

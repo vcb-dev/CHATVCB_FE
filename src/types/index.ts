@@ -326,6 +326,7 @@ export type ChatMessage = {
   fileMimeType?: string | null;
   fileSizeBytes?: number | null;
   fileDurationMs?: number | null;
+  linkPreview?: MessageLinkPreview | null;
   replyToId?: string | null;
   replyTo?: MessageReply | null;
   pinned?: boolean;
@@ -547,6 +548,9 @@ export type LinkPreview = {
   imageUrl: string | null;
   siteName: string | null;
 };
+
+/** Link card data sent with a message; `pending` = the BE is still fetching the page. */
+export type MessageLinkPreview = LinkPreview & { pending: boolean };
 
 /** Payload socket `room.reads` (BE emit `{ roomId, reads }`, khác HTTP trả mảng). */
 export type RoomReadsEvent = {

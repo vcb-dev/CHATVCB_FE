@@ -65,6 +65,14 @@ export interface EmployeeProfile {
   isActive: boolean;
 }
 
+/** One field where an existing account differs from HRM ("" = empty) */
+export interface EmployeeImportChange {
+  field: string;
+  label: string;
+  from: string;
+  to: string;
+}
+
 /** HRM import: one working person on HRM, as the import dialog shows them */
 export interface EmployeeImportCandidate {
   hrmId: string;
@@ -75,10 +83,10 @@ export interface EmployeeImportCandidate {
   group: string | null;
   /** Chat team the account would join (sale / traffic / kho) */
   chatTeam: string;
-  /** Gets the test-phase password; false = Google sign-in only */
-  passwordLogin: boolean;
-  /** A ChatVCB account with this email already exists (left as it is) */
+  /** A ChatVCB account with this email already exists */
   hasAccount: boolean;
+  /** Where that account differs from HRM; picking the person updates these */
+  changes: EmployeeImportChange[];
 }
 
 export interface EmployeeImportPreview {
@@ -92,6 +100,8 @@ export interface EmployeeImportPreview {
 
 export interface EmployeeImportResult {
   created: number;
+  /** Existing accounts brought in line with HRM */
+  updated: number;
   skipped: number;
   failed: { email: string; reason: string }[];
   departmentsCreated: number;

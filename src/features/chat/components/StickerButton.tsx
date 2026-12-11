@@ -53,6 +53,7 @@ export function StickerButton({
           type="text"
           className="composer-tool"
           icon={<SmileOutlined />}
+          aria-label="Emoji / sticker / GIF"
           disabled={disabled}
           onClick={() => setOpen((current) => !current)}
         />

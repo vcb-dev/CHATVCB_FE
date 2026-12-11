@@ -209,18 +209,9 @@ export const api = {
       : `${window.location.origin}${API_URL}`;
     return `${base}/auth/google/start?client=${client}`;
   },
-  /** Only the temporary MockEmailLogin uses this; the mobile app calls this BE API directly */
-  devPasswordLogin(email: string, password: string) {
-    return keepCsrf(
-      request<AuthSession>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      }),
-    );
-  },
-  /** Sign-in options the login screen shows (email form only while BE allows it) */
+  /** Whether Google sign-in is configured on the BE */
   authProviders() {
-    return request<{ google: boolean; password: boolean }>("/auth/providers");
+    return request<{ google: boolean }>("/auth/providers");
   },
   /** Đổi mã một lần BE trả về sau Google lấy phiên đăng nhập */
   googleExchange(code: string) {
@@ -245,18 +236,11 @@ export const api = {
     const { token } = await request<{ token: string }>("/auth/socket-token");
     return token;
   },
-  updateProfile(payload: {
-    name?: string;
-    email?: string;
-    password?: string;
-    currentPassword?: string;
-  }) {
-    return keepCsrf(
-      request<AuthSession>("/auth/me", {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-      }),
-    );
+  updateProfile(payload: { name?: string; email?: string }) {
+    return request<{ user: User }>("/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
   },
   async uploadMyAvatar(file: File) {
     const body = new FormData();
@@ -1518,15 +1502,13 @@ export const api = {
   createAdminUser(input: {
     name: string;
     email: string;
-    password?: string;
     team?: string;
     roleIds?: string[];
   }) {
-    return request<
-      AdminUser & {
-        temporaryPassword?: string;
-      }
-    >("/admin/users", { method: "POST", body: JSON.stringify(input) });
+    return request<AdminUser>("/admin/users", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   },
   updateAdminUser(
     id: string,
@@ -1541,12 +1523,6 @@ export const api = {
     return request<AdminUser>(`/admin/users/${id}/deactivate`, {
       method: "POST",
     });
-  },
-  resetAdminUserPassword(id: string) {
-    return request<{ temporaryPassword: string }>(
-      `/admin/users/${id}/reset-password`,
-      { method: "POST" },
-    );
   },
   adminUserAccess(id: string) {
     return request<UserAccess>(`/admin/users/${id}/access`);
@@ -1571,9 +1547,9 @@ export const api = {
     return request<EmployeeProfile[]>("/employees");
   },
   createEmployee(
-    body: Partial<EmployeeProfile> & { password?: string; roleIds?: string[] },
+    body: Partial<EmployeeProfile> & { roleIds?: string[] },
   ) {
-    return request<EmployeeProfile & { temporaryPassword?: string }>(
+    return request<EmployeeProfile>(
       "/employees",
       {
         method: "POST",

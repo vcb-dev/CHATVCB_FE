@@ -45,13 +45,6 @@ const createColumns: ColumnsType<EmployeeImportCandidate> = [
     width: 100,
     render: (v: string) => <Tag>{v}</Tag>,
   },
-  {
-    title: "Đăng nhập",
-    dataIndex: "passwordLogin",
-    width: 150,
-    render: (v: boolean) =>
-      v ? <Tag color="blue">Google + mật khẩu</Tag> : <Tag>Google</Tag>,
-  },
 ];
 
 const updateColumns: ColumnsType<EmployeeImportCandidate> = [
@@ -222,14 +215,10 @@ export function EmployeeImportModal({ onClose }: { onClose: () => void }) {
           description={
             <>
               {units.length ? <div>Sẽ thêm {units.join(" và ")} theo HRM.</div> : null}
-              <div>
-                Tài khoản mới chỉ đăng nhập bằng Google; người có nhãn "Google + mật khẩu" đăng
-                nhập thêm được bằng mật khẩu mặc định.
-              </div>
+              <div>Tài khoản mới đăng nhập bằng Google.</div>
               {outdated.length ? (
                 <div>
-                  Tài khoản đã có chỉ được sửa các ô khác HRM; mật khẩu, vai trò và team chat giữ
-                  nguyên.
+                  Tài khoản đã có chỉ được sửa các ô khác HRM; vai trò và team chat giữ nguyên.
                 </div>
               ) : null}
             </>

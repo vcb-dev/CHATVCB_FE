@@ -83,8 +83,6 @@ export interface EmployeeImportCandidate {
   group: string | null;
   /** Chat team the account would join (sale / traffic / kho) */
   chatTeam: string;
-  /** Gets the test-phase password; false = Google sign-in only */
-  passwordLogin: boolean;
   /** A ChatVCB account with this email already exists */
   hasAccount: boolean;
   /** Where that account differs from HRM; picking the person updates these */

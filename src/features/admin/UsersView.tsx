@@ -57,13 +57,6 @@ export function UsersView({ user, tabs }: UsersViewProps) {
     mutations.setUserRoles.isPending ||
     mutations.setUserPermissions.isPending;
 
-  function showTempPassword(password: string) {
-    Modal.info({
-      title: "Mật khẩu tạm — chỉ hiện 1 lần",
-      content: password,
-    });
-  }
-
   const header = (
     <PageHeader
       title="Phân quyền"
@@ -146,24 +139,6 @@ export function UsersView({ user, tabs }: UsersViewProps) {
                       Sửa
                     </Button>
                   ) : null}
-                  {can(user, P.users.resetPassword) ? (
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() =>
-                        Modal.confirm({
-                          title: `Reset mật khẩu ${row.name}?`,
-                          onOk: async () => {
-                            const result =
-                              await mutations.resetPassword.mutateAsync(row.id);
-                            showTempPassword(result.temporaryPassword);
-                          },
-                        })
-                      }
-                    >
-                      Reset MK
-                    </Button>
-                  ) : null}
                   {can(user, P.users.deactivate) &&
                   row.id !== user.id &&
                   row.isActive ? (
@@ -210,12 +185,9 @@ export function UsersView({ user, tabs }: UsersViewProps) {
         confirmLoading={mutations.createUser.isPending}
         onClose={() => setCreateOpen(false)}
         onSubmit={async (values) => {
-          const created = await mutations.createUser.mutateAsync(values);
+          await mutations.createUser.mutateAsync(values);
           setCreateOpen(false);
           message.success("Đã tạo tài khoản.");
-          if (created.temporaryPassword) {
-            showTempPassword(created.temporaryPassword);
-          }
         }}
       />
 

@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { useThemeMode, type ResolvedTheme } from './themeMode';
 
 const shared: ThemeConfig['token'] = {
-  colorPrimary: '#0084ff',
-  colorInfo: '#0084ff',
+  colorPrimary: '#006fd6',
+  colorInfo: '#006fd6',
+  colorLink: '#005cb3',
   colorSuccess: '#31a24c',
   colorError: '#f02849',
   colorWarning: '#f7b928',
@@ -15,6 +16,7 @@ const shared: ThemeConfig['token'] = {
   controlHeight: 32,
   fontFamily:
     "'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  motionDurationMid: '0.14s',
 };
 
 const sharedComponents: ThemeConfig['components'] = {
@@ -30,21 +32,22 @@ const themes: Record<ResolvedTheme, ThemeConfig> = {
     algorithm: theme.defaultAlgorithm,
     token: {
       ...shared,
-      colorText: '#050505',
-      colorTextSecondary: '#65676b',
-      colorTextTertiary: '#8a8d91',
-      colorBorder: '#ced0d4',
-      colorBorderSecondary: '#e4e6eb',
-      colorBgLayout: '#f0f2f5',
+      colorText: '#37352f',
+      colorTextSecondary: '#6b6a66',
+      colorTextTertiary: '#8c8b87',
+      colorBorder: '#d3d3cf',
+      colorBorderSecondary: 'rgba(60, 60, 67, 0.12)',
+      colorBgLayout: '#f5f5f3',
     },
     components: {
       ...sharedComponents,
-      Menu: { itemSelectedBg: '#e5f1ff', itemSelectedColor: '#0084ff', itemBorderRadius: 8 },
+      // Mục đang chọn: phủ xám nhẹ, chữ giữ màu chữ thường (kiểu Perk)
+      Menu: { itemSelectedBg: 'rgba(55, 53, 47, 0.07)', itemSelectedColor: '#37352f', itemBorderRadius: 8 },
       Table: {
-        headerBg: '#f2f3f5',
-        headerColor: '#65676b',
+        headerBg: '#fafaf9',
+        headerColor: '#6b6a66',
         headerSplitColor: 'transparent',
-        rowHoverBg: '#f2f3f5',
+        rowHoverBg: '#f4f4f2',
         cellPaddingBlock: 16,
       },
     },
@@ -53,23 +56,24 @@ const themes: Record<ResolvedTheme, ThemeConfig> = {
     algorithm: theme.darkAlgorithm,
     token: {
       ...shared,
-      colorText: '#e4e6eb',
-      colorTextSecondary: '#b0b3b8',
-      colorTextTertiary: '#8a8d91',
-      colorBorder: '#545659',
-      colorBorderSecondary: '#3e4042',
-      colorBgLayout: '#18191a',
-      colorBgContainer: '#242526',
-      colorBgElevated: '#2b2c2e',
+      colorLink: '#79b4f2',
+      colorText: '#e6e6e4',
+      colorTextSecondary: '#a5a4a0',
+      colorTextTertiary: '#7f7e7a',
+      colorBorder: '#4a4a48',
+      colorBorderSecondary: 'rgba(255, 255, 255, 0.09)',
+      colorBgLayout: '#191919',
+      colorBgContainer: '#202020',
+      colorBgElevated: '#262625',
     },
     components: {
       ...sharedComponents,
-      Menu: { itemSelectedBg: '#1d3554', itemSelectedColor: '#6cb4ff', itemBorderRadius: 8 },
+      Menu: { itemSelectedBg: 'rgba(255, 255, 255, 0.08)', itemSelectedColor: '#e6e6e4', itemBorderRadius: 8 },
       Table: {
-        headerBg: '#2b2c2e',
-        headerColor: '#b0b3b8',
+        headerBg: '#262625',
+        headerColor: '#a5a4a0',
         headerSplitColor: 'transparent',
-        rowHoverBg: '#3a3b3c',
+        rowHoverBg: '#2c2c2b',
         cellPaddingBlock: 16,
       },
     },

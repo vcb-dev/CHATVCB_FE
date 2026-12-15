@@ -35,6 +35,7 @@ export function ComposerActions({
           type="text"
           className="composer-tool"
           icon={<PictureOutlined />}
+          aria-label="Tải ảnh từ máy"
           disabled={disabled}
           onClick={() => inputRef.current?.click()}
         />

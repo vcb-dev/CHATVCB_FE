@@ -11,7 +11,6 @@ const FALLBACK_LABELS: Record<string, string> = {
   "users.create": "Tạo tài khoản mới",
   "users.update": "Sửa thông tin tài khoản",
   "users.deactivate": "Khóa tài khoản",
-  "users.reset_password": "Đặt lại mật khẩu",
   "users.assign_role": "Gán vai trò cho tài khoản",
   "roles.read": "Xem vai trò và quyền",
   "roles.create": "Tạo vai trò mới",
@@ -57,8 +56,14 @@ export function permissionsForRoleEditor(
   rolePermissions: string[],
   groups: PermissionGroup[],
 ): string[] {
+  const known = groups.flatMap((group) => permissionKeysInGroup(group));
   if (rolePermissions.includes("*")) {
-    return groups.flatMap((group) => permissionKeysInGroup(group));
+    return known;
   }
-  return rolePermissions.filter((item) => item !== "*");
+  // Roles saved before a permission was retired (users.reset_password) still hold its key,
+  // and the BE rejects unknown keys; keep everything while the catalog has not loaded
+  const catalog = new Set(known);
+  return rolePermissions.filter(
+    (item) => item !== "*" && (!catalog.size || catalog.has(item)),
+  );
 }

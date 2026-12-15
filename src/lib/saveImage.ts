@@ -14,6 +14,11 @@ function triggerDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
+/** Save an image made in the app (e.g. an edited photo) under the usual `chatvcb-<time>` name */
+export function saveImageBlob(blob: Blob) {
+  triggerDownload(blob, savedImageFilename(blob.type, new Date()));
+}
+
 /**
  * Tải một ảnh chat về máy. Phải đi qua blob vì thuộc tính `download` không có tác dụng với link khác domain (R2, Cloudinary)
  */

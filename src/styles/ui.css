@@ -109,30 +109,30 @@
 }
 
 :root {
-  /* Màu: lấy từ bảng màu đang dùng */
-  --ui-primary: #0084ff;
-  --ui-primary-hover: #0073e0;
-  --ui-primary-soft: #e5f1ff;   /* bóng tin của mình, mục đang chọn */
-  --ui-primary-softer: #f2f8ff; /* rê chuột trên nền chọn */
+  /* Màu: nền trung tính, chữ ấm, một màu nhấn xanh VCB (kiểu Perk) */
+  --ui-primary: #006fd6;        /* chỉ cho nút chính, link, badge, chưa đọc, focus */
+  --ui-primary-hover: #005fb8;
+  --ui-primary-soft: #e6f1fb;   /* = accent 10% trên nền trắng: bóng tin của mình, badge nhạt */
+  --ui-primary-softer: #f2f8fd; /* rê chuột trên nền chọn */
   --ui-success: #31a24c;
   --ui-danger: #f02849;
   --ui-warning: #f7b928;
   --ui-warning-soft: #fff6d6;
-  --ui-text: #050505;
-  --ui-text-2: #65676b;
-  --ui-text-3: #8a8d91;
-  --ui-bg-app: #f0f2f5;         /* nền vùng nội dung, nền khung chat */
+  --ui-text: #37352f;
+  --ui-text-2: #6b6a66;         /* đạt WCAG AA (≥4.5) trên nền trắng và nền bóng tin */
+  --ui-text-3: #8c8b87;         /* chỉ cho icon, placeholder: không dùng cho chữ cần đọc */
+  --ui-bg-app: #f5f5f3;         /* nền app phía sau các panel */
   --ui-bg-panel: #ffffff;
-  --ui-bg-hover: #f2f3f5;
-  --ui-border: #e4e6eb;
-  --ui-border-strong: #ced0d4;
+  --ui-bg-hover: #f4f4f2;
+  --ui-border: rgba(60, 60, 67, 0.12);
+  --ui-border-strong: #d3d3cf;
 
   /* Hình khối */
   --ui-radius-sm: 4px;
   --ui-radius: 8px;
   --ui-radius-lg: 12px;
-  --ui-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.08);
-  --ui-shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --ui-shadow-1: 0 1px 2px rgba(15, 15, 15, 0.06);
+  --ui-shadow-pop: 0 0 0 1px rgba(15, 15, 15, 0.05), 0 8px 24px rgba(15, 15, 15, 0.12);
 
   /* Kích thước khung */
   --ui-list-w: 320px;    /* cột danh sách hội thoại */
@@ -142,26 +142,37 @@
 
   /* Nền tảng giao diện mới */
   --ui-primary-deep: #006fd6;
-  --ui-primary-ink: #005cb3;
-  --ui-backdrop: #d2e3f4;
-  --ui-chat-wall: #edf6ff;
-  --ui-chat-dot: #c7e4ff;
-  --ui-shell-gap: 12px;
-  --ui-radius-panel: 20px;
-  --ui-radius-card: 16px;
-  --ui-shadow-panel: 0 1px 2px rgba(16,24,40,.05), 0 4px 16px rgba(16,24,40,.05);
-  --ui-shadow-card: 0 1px 2px rgba(16,24,40,.06), 0 4px 12px rgba(16,24,40,.08);
-  --ui-shadow-float: 0 2px 4px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.10);
+  --ui-primary-ink: #005cb3;    /* chữ/link màu nhấn trên nền nhạt */
+  --ui-backdrop: #f5f5f3;
+  --ui-chat-wall: #ffffff;
+  --ui-chat-dot: transparent;   /* bỏ lưới chấm: nền chat trắng trơn */
+  --ui-shell-gap: 8px;
+  --ui-radius-panel: 14px;
+  --ui-radius-card: 12px;
+  --ui-radius-control: 8px;     /* hàng chat, tab, nút icon */
+  --ui-radius-bubble: 18px;
+  --ui-radius-tail: 6px;        /* góc đuôi của bóng tin trong cụm */
+  --ui-shadow-panel: 0 0 0 1px rgba(15, 15, 15, 0.04), 0 2px 8px rgba(15, 15, 15, 0.04);
+  --ui-shadow-card: 0 0 0 1px rgba(15, 15, 15, 0.05), 0 2px 8px rgba(15, 15, 15, 0.06);
+  --ui-shadow-float: 0 0 0 1px rgba(15, 15, 15, 0.05), 0 8px 24px rgba(15, 15, 15, 0.12);
   --ui-badge-red: #dc2626;
-  --ui-text-time: #6b7280;
+  --ui-text-time: #6b6a66;
+
+  /* Trạng thái chọn nhẹ (kiểu Perk): phủ xám trong suốt, chữ giữ nguyên màu */
+  --ui-fill-hover: rgba(55, 53, 47, 0.04);
+  --ui-fill-active: rgba(55, 53, 47, 0.07);
+  --ui-room-active: #efefed;     /* hàng chat đang chọn: màu đặc để viền avatar khớp nền */
+  --ui-bubble-theirs: #f1f1ef;
+  --ui-bubble-mine: #e6f1fb;
+  --ui-tracking-tight: -0.02em; /* tiêu đề */
 
   /* Bậc màu phụ: đổi theo giao diện sáng/tối */
-  --ui-text-body: #3c4043;      /* chữ nội dung, nhạt hơn --ui-text một chút */
-  --ui-bg-subtle: #f7f8fa;      /* nền khối phụ trên panel trắng */
-  --ui-bg-muted: #e4e6eb;       /* nền nút xám, chip, thanh tiến độ */
-  --ui-glass: rgba(255, 255, 255, 0.92);
-  --ui-overlay-hover: rgba(0, 0, 0, 0.05);
-  --ui-quote-bg: rgba(255, 255, 255, 0.6);
+  --ui-text-body: #37352f;      /* chữ nội dung */
+  --ui-bg-subtle: #fafaf9;      /* nền khối phụ trên panel trắng */
+  --ui-bg-muted: #ebebe9;       /* nền nút xám, chip, thanh tiến độ */
+  --ui-glass: rgba(255, 255, 255, 0.88);
+  --ui-overlay-hover: rgba(55, 53, 47, 0.05);
+  --ui-quote-bg: rgba(255, 255, 255, 0.6); /* khối trích dẫn sáng hơn bóng tin: chữ phụ vẫn đạt AA */
   --ui-tint-red: #fdecec;
   --ui-tint-green: #e6f6ea;
   --ui-tint-orange: #fff1e7;
@@ -172,6 +183,7 @@
   --ui-ink-yellow: #7a5b00;
   --ui-ink-purple: #6d28d9;
 
+  --ui-motion: 140ms ease;
   --ui-font: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   color-scheme: light;
 }
@@ -180,39 +192,45 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --ui-primary-hover: #2b95ff;
-  --ui-primary-soft: #1d3554;
-  --ui-primary-softer: #1b2838;
-  --ui-primary-ink: #6cb4ff;
+  --ui-primary-hover: #1a7fe0;
+  --ui-primary-soft: #1c3350;
+  --ui-primary-softer: #1a2636;
+  --ui-primary-ink: #79b4f2;
   --ui-warning-soft: #3b3220;
 
-  --ui-text: #e4e6eb;
-  --ui-text-body: #d0d3d8;
-  --ui-text-2: #b0b3b8;
-  --ui-text-3: #8a8d91;
-  --ui-text-time: #9a9da3;
+  --ui-text: #e6e6e4;
+  --ui-text-body: #dcdcd9;
+  --ui-text-2: #a5a4a0;
+  --ui-text-3: #7f7e7a;
+  --ui-text-time: #a5a4a0;
 
-  --ui-bg-app: #18191a;
-  --ui-bg-panel: #242526;
-  --ui-bg-hover: #3a3b3c;
-  --ui-bg-subtle: #2b2c2e;
-  --ui-bg-muted: #3a3b3c;
-  --ui-border: #3e4042;
-  --ui-border-strong: #545659;
+  --ui-bg-app: #191919;
+  --ui-bg-panel: #202020;
+  --ui-bg-hover: #2c2c2b;
+  --ui-bg-subtle: #262625;
+  --ui-bg-muted: #333332;
+  --ui-border: rgba(255, 255, 255, 0.09);
+  --ui-border-strong: #4a4a48;
 
-  --ui-backdrop: #0e0f10;
-  --ui-chat-wall: #1c1d1f;
-  --ui-chat-dot: #2c2e31;
+  --ui-backdrop: #191919;
+  --ui-chat-wall: #202020;
+  --ui-chat-dot: transparent;
+
+  --ui-fill-hover: rgba(255, 255, 255, 0.05);
+  --ui-fill-active: rgba(255, 255, 255, 0.08);
+  --ui-room-active: #2e2e2d;
+  --ui-bubble-theirs: #2c2c2b;
+  --ui-bubble-mine: #1c3350;
 
   --ui-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --ui-shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --ui-shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
-  --ui-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.3);
-  --ui-shadow-float: 0 2px 4px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --ui-shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --ui-shadow-panel: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --ui-shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --ui-shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.45);
 
-  --ui-glass: rgba(36, 37, 38, 0.92);
+  --ui-glass: rgba(32, 32, 32, 0.88);
   --ui-overlay-hover: rgba(255, 255, 255, 0.06);
-  --ui-quote-bg: rgba(255, 255, 255, 0.08);
+  --ui-quote-bg: rgba(255, 255, 255, 0.06);
   --ui-tint-red: #3a2224;
   --ui-tint-green: #1d3324;
   --ui-tint-orange: #3a2a1c;
@@ -222,6 +240,24 @@
   --ui-ink-orange: #ffa766;
   --ui-ink-yellow: #f2c94c;
   --ui-ink-purple: #b7a1ff;
+}
+
+/* Nút và ô nhập không tự kế thừa font của body: không có dòng này các <button> rơi về font hệ thống */
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 :where(button, a, [role="button"], [tabindex]):focus-visible {

@@ -12,7 +12,6 @@ export const P = {
     create: "users.create",
     update: "users.update",
     deactivate: "users.deactivate",
-    resetPassword: "users.reset_password",
     assignRole: "users.assign_role",
   },
   roles: {

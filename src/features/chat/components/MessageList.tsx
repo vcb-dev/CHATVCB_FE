@@ -1,6 +1,6 @@
 import { ArrowDownOutlined, RobotOutlined } from '@ant-design/icons';
 import { Avatar, Button, Checkbox, Popover } from 'antd';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { ChatMessage, Room, RoomMember, RoomRead } from '@/types';
 import { useBackClose } from '../hooks/useBackClose';
 import { useMessageGestures } from '../hooks/useMessageGestures';
@@ -40,6 +40,8 @@ export function MessageList(props: {
   members: RoomMember[];
   /** Tin của phòng đang mở chưa nạp xong. */
   loading?: boolean;
+  /** Shown in place of the list when the room has no messages yet. */
+  empty?: ReactNode;
   /** Nhóm: tin của mình hiện vòng "đã đọc" kiểu Lark thay cho avatar "đã xem". */
   readReceipts?: boolean;
   showAuthorNames?: boolean;
@@ -154,6 +156,7 @@ export function MessageList(props: {
       }}
     >
       {props.loading ? <div className="messages-opening">Đang tải tin nhắn…</div> : null}
+      {!props.loading && messages.length === 0 ? props.empty : null}
       {props.loadingOlder ? (
         <div className="messages-loading">Đang tải tin cũ…</div>
       ) : null}

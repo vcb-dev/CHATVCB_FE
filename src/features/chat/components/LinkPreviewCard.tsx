@@ -1,16 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
+import type { MessageLinkPreview } from '@/types';
 
-export function LinkPreviewCard({ url }: { url: string }) {
-  const { data, isLoading, isError } = useQuery({
+/**
+ * `preview` is the card data sent with the message. When present the card makes no request
+ * (a pending one stays hidden until `message.updated` brings the page); older messages have
+ * none and fall back to `GET /link-preview`.
+ */
+export function LinkPreviewCard({ url, preview }: { url: string; preview?: MessageLinkPreview | null }) {
+  const { data: fetched, isLoading, isError } = useQuery({
     queryKey: queryKeys.linkPreview(url),
     queryFn: () => api.linkPreview(url),
     staleTime: Infinity,
     retry: false,
+    enabled: !preview,
   });
+  const data = preview ?? (isLoading || isError ? undefined : fetched);
 
-  if (isLoading || isError || !data || !data.title) {
+  if (!data || !data.title) {
     return null;
   }
 

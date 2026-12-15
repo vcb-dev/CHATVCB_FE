@@ -7,7 +7,6 @@ import type { AdminRole } from "../types";
 type UserFormValues = {
   name: string;
   email: string;
-  password?: string;
   team?: string;
   roleIds?: string[];
 };
@@ -59,9 +58,6 @@ export function UserFormModal({
           rules={{ required: "Nhập email" }}
         >
           <Input placeholder="ten@gmail.com" autoComplete="off" spellCheck={false} />
-        </FormField>
-        <FormField control={control} name="password" label="Mật khẩu (chỉ cho app mobile)">
-          <Input.Password placeholder="Trống = hệ thống tạo, hiện 1 lần" />
         </FormField>
         <FormField control={control} name="team" label="Team">
           <Input placeholder="sale" />

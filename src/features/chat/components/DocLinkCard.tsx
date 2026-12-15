@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { googleDocIdFromUrl } from '@/features/docs/utils/googleLinks';
 import { openDocOnGoogle } from '@/features/docs/utils/openDoc';
-import type { ShareRole } from '@/types';
+import type { MessageLinkPreview, ShareRole } from '@/types';
 import { LinkPreviewCard } from './LinkPreviewCard';
 
 const ROLE_TEXT: Record<ShareRole, string> = { writer: 'được sửa', reader: 'được xem' };
@@ -15,7 +15,15 @@ const ROLE_TEXT: Record<ShareRole, string> = { writer: 'được sửa', reader:
  * Thẻ cho link Google Doc/Sheet của Drive công ty: tên, chủ sở hữu, nút Mở,
  * và cho người có quyền sửa cấp quyền cả nhóm chat. Link khác thì là thẻ link thường.
  */
-export function DocLinkCard({ url, roomId }: { url: string; roomId: string }) {
+export function DocLinkCard({
+  url,
+  roomId,
+  preview,
+}: {
+  url: string;
+  roomId: string;
+  preview?: MessageLinkPreview | null;
+}) {
   const googleId = googleDocIdFromUrl(url) ?? '';
   const queryClient = useQueryClient();
   const key = queryKeys.docCard(googleId, roomId);
@@ -33,7 +41,7 @@ export function DocLinkCard({ url, roomId }: { url: string; roomId: string }) {
     return null;
   }
   if (isError || !data || !data.found) {
-    return <LinkPreviewCard url={url} />;
+    return <LinkPreviewCard url={url} preview={preview} />;
   }
 
   const card = data;

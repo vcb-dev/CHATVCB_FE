@@ -73,7 +73,6 @@ export function useAdminMutations() {
       mutationFn: (input: {
         name: string;
         email: string;
-        password?: string;
         team?: string;
         roleIds?: string[];
       }) => api.createAdminUser(input),
@@ -105,10 +104,6 @@ export function useAdminMutations() {
         message.success("Đã khóa tài khoản.");
         await invalidateAdmin();
       },
-      onError,
-    }),
-    resetPassword: useMutation({
-      mutationFn: (id: string) => api.resetAdminUserPassword(id),
       onError,
     }),
     setUserRoles: useMutation({

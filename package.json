@@ -60,10 +60,14 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@tanstack/react-query": "^5.104.1",
     "antd": "^6.6.5",
+    "konva": "9.3.18",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
+    "react-filerobot-image-editor": "5.0.0-beta.159",
     "react-hook-form": "^7.92.0",
-    "socket.io-client": "^4.8.1"
+    "react-konva": "^19.3.2",
+    "socket.io-client": "^4.8.1",
+    "styled-components": "^6.7.0"
   },
   "devDependencies": {
     "@types/react": "^19.1.13",
@@ -80,5 +84,8 @@
     "workbox-precaching": "^7.4.1",
     "workbox-routing": "^7.4.1",
     "workbox-window": "^7.4.1"
+  },
+  "overrides": {
+    "react-konva-utils": "2.1.1"
   }
 }

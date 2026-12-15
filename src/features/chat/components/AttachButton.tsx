@@ -32,6 +32,7 @@ export function AttachButton(props: {
           type="text"
           className="composer-tool"
           icon={<PaperClipOutlined />}
+          aria-label="Đính kèm tệp"
           disabled={props.disabled}
           onClick={() => inputRef.current?.click()}
         />

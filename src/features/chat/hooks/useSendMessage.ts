@@ -3,6 +3,7 @@ import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'reac
 import { uploadChatFile } from '@/api/chatFileUpload';
 import { uploadChatImage } from '@/api/chatImageUpload';
 import { api } from '@/api/client';
+import { MESSAGE_CONTENT_MAX } from '@/lib/messageContentConstants';
 import { TOPIC_GENERAL_KEY, topicKeyOf } from '@/lib/topicConstants';
 import type { ChatMessage, Room, User } from '@/types';
 import { buildTempMessage, markTempFailed, removeTemp, upsertTemp } from '../utils/messageCache';
@@ -16,7 +17,7 @@ import {
 import { dropEntry, getEntry, openOutbox, putEntry, setFailed, type SendInput } from '../utils/outbox';
 import { isDirectRoom, previewOf, upsertRoom } from '../utils/rooms';
 import { imageUploadKey, setUploadProgress } from '../utils/uploadProgress';
-import { SEND_TIMEOUT_MS, sendErrorText, shouldRetrySend } from '../utils/sendPolicy';
+import { SEND_TIMEOUT_MS, sendErrorText, shouldRetrySend, splitLongMessage } from '../utils/sendPolicy';
 
 export type { SendInput } from '../utils/outbox';
 
@@ -151,14 +152,8 @@ export function useSendMessage({
   });
   const { mutate } = mutation;
 
-  const send = useCallback(
-    // toRoomId: send into a room other than the open one (note reply into the 1-1 chat); no topic there
-    (input: SendInput, toRoomId?: string) => {
-      const targetRoomId = toRoomId ?? roomId;
-      const targetTopicKey = toRoomId ? undefined : topicKey;
-      if (!targetRoomId) {
-        return;
-      }
+  const enqueue = useCallback(
+    (input: SendInput, targetRoomId: string, targetTopicKey: string | undefined) => {
       const clientId = newClientId();
       const topicId = targetTopicKey === TOPIC_GENERAL_KEY ? undefined : targetTopicKey;
       const payload = { ...input, topicId };
@@ -205,23 +200,18 @@ export function useSendMessage({
       putEntry({ clientId, roomId: targetRoomId, input: payload, temp, uploads: { uploaded: [] }, failed: false });
       mutate({ clientId, roomId: targetRoomId, topicKey: targetTopicKey, input: payload, temp });
     },
-    [mutate, roomId, topicKey, user],
+    [mutate, user],
   );
 
-  const retry = useCallback(
-    (message: ChatMessage) => {
-      const entry = message.clientId ? getEntry(message.clientId) : undefined;
-      if (entry) {
-        mutate({
-          clientId: entry.clientId,
-          roomId: entry.roomId,
-          topicKey: topicKey ? topicKeyOf(entry.input.topicId) : undefined,
-          input: entry.input,
-          temp: entry.temp,
-        });
+  const send = useCallback(
+    // toRoomId: send into a room other than the open one (note reply into the 1-1 chat); no topic there
+    (input: SendInput, toRoomId?: string) => {
+      const targetRoomId = toRoomId ?? roomId;
+      if (targetRoomId) {
+        enqueue(input, targetRoomId, toRoomId ? undefined : topicKey);
       }
     },
-    [mutate, topicKey],
+    [enqueue, roomId, topicKey],
   );
 
   const discard = useCallback(
@@ -236,6 +226,42 @@ export function useSendMessage({
       dropEntry(clientId);
     },
     [queryClient],
+  );
+
+  const retry = useCallback(
+    (message: ChatMessage) => {
+      const entry = message.clientId ? getEntry(message.clientId) : undefined;
+      if (!entry) {
+        return;
+      }
+      const entryTopicKey = topicKey ? topicKeyOf(entry.input.topicId) : undefined;
+      const parts = splitLongMessage(entry.input.content, MESSAGE_CONTENT_MAX);
+      if (parts.length > 1) {
+        // Saved before long text was split (the outbox survives reloads). The BE always rejected it,
+        // so it was never stored: resend as new messages, the first part keeps the reply and attachments.
+        // Its image previews live on in the new message, so discard must not revoke them.
+        const reused = new Set((entry.input.images ?? []).map((image) => image.preview));
+        tempBlobs.set(entry.clientId, (tempBlobs.get(entry.clientId) ?? []).filter((url) => !reused.has(url)));
+        discard(message);
+        const { expiresInSec, mentionNames } = entry.input;
+        parts.forEach((content, index) =>
+          enqueue(
+            index === 0 ? { ...entry.input, content } : { content, replyTo: null, expiresInSec, mentionNames },
+            entry.roomId,
+            entryTopicKey,
+          ),
+        );
+        return;
+      }
+      mutate({
+        clientId: entry.clientId,
+        roomId: entry.roomId,
+        topicKey: entryTopicKey,
+        input: entry.input,
+        temp: entry.temp,
+      });
+    },
+    [discard, enqueue, mutate, topicKey],
   );
 
   return { send, retry, discard };

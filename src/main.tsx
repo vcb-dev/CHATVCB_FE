@@ -9,6 +9,7 @@ import '@/styles/news.css';
 import '@/styles/report.css';
 import '@/styles/spaces.css';
 import '@/styles/avatar-crop.css';
+import '@/styles/image-editor.css';
 import '@/styles/profile.css';
 import '@/styles/dark.css';
 import { QueryClientProvider } from '@tanstack/react-query';

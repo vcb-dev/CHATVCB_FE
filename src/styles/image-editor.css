@@ -1,0 +1,15 @@
+/* Image editor (ImageEditorModal): react-filerobot-image-editor fills this box. */
+.image-editor-host {
+  height: min(74vh, 760px);
+  height: min(74dvh, 760px);
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+}
+
+@media (max-width: 800px) {
+  .image-editor-host {
+    height: calc(100vh - 170px);
+    height: calc(100dvh - 170px);
+  }
+}

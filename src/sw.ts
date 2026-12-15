@@ -29,13 +29,14 @@ declare global {
 /** Giống API_URL của app (src/api/session.ts): prod là /api cùng origin (rewrite Vercel), local là BE tuyệt đối */
 const API_URL = (import.meta.env.VITE_APP_URL ?? '/api').replace(/\/$/, '');
 
-// lib WebWorker của TS chưa có `actions` / `renotify` (chỉ Chromium + Firefox hỗ trợ; Safari/iOS bỏ qua)
+// lib WebWorker của TS chưa có `actions` (chỉ Chromium + Firefox hỗ trợ; Safari/iOS bỏ qua)
 type FullNotificationOptions = NotificationOptions & {
-  renotify?: boolean;
   actions?: { action: string; title: string }[];
 };
 
 type NotificationData = {
+  /** Tag BE gửi (`room-<id>` / `call-<id>`); tag thật của thông báo có thêm hậu tố, xem showPush */
+  group?: string;
   roomId?: string | null;
   topicId?: string | null;
   call?: PushCallAction | null;
@@ -71,21 +72,41 @@ function readPayload(event: PushEvent): PushPayload {
   }
 }
 
+let pushSeq = 0;
+
+/**
+ * Chrome on macOS uses the tag as the system notification id, and macOS shows a notification whose id
+ * is still in Notification Center as a silent update: no banner, no sound, `renotify` is ignored.
+ * So a loud push closes the earlier one of its group and shows itself under a fresh tag (still one
+ * entry per room); a silent push (call stopped ringing) reuses the old tag to update it quietly.
+ */
+async function showPush(title: string, group: string, options: FullNotificationOptions) {
+  const previous = (await self.registration.getNotifications()).filter(
+    // `n.tag === group`: notifications shown by the SW version before this one
+    (n) => (n.data as NotificationData)?.group === group || n.tag === group,
+  );
+  // Queued pushes can arrive in the same millisecond (e.g. after the machine wakes up)
+  const tag = options.silent ? (previous[0]?.tag ?? group) : `${group}#${Date.now()}-${++pushSeq}`;
+  previous.forEach((n) => {
+    if (n.tag !== tag) n.close();
+  });
+  await self.registration.showNotification(title, { ...options, tag });
+}
+
 // Push luôn phải hiện thông báo (userVisibleOnly): iOS thu hồi đăng ký nếu push mà không hiện gì.
 // Việc "đang xem thì không báo" do BE quyết trước khi gửi.
 self.addEventListener('push', (event) => {
   const data = readPayload(event);
   const silent = Boolean(data.silent);
+  const group = data.tag || 'chatvcb';
   const options: FullNotificationOptions = {
     body: data.body || 'Tin nhắn mới',
-    tag: data.tag || 'chatvcb',
-    // Cùng tag (cùng phòng / cùng cuộc gọi) thì thay thông báo cũ nhưng vẫn rung lại; thông báo lặng lẽ thì không
-    renotify: !silent,
     silent,
     icon: PUSH_ICON,
     badge: PUSH_BADGE,
     requireInteraction: Boolean(data.requireInteraction),
     data: {
+      group,
       roomId: data.roomId ?? null,
       topicId: data.topicId,
       call: data.call ?? null,
@@ -101,7 +122,7 @@ self.addEventListener('push', (event) => {
   const nav = self.navigator as BadgeNavigator;
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(data.title || 'CHATVCB', options),
+      showPush(data.title || 'CHATVCB', group, options),
       // Không có số chính xác ở đây: chấm trên icon; mở app thì tabBadge đặt lại đúng số
       silent ? undefined : nav.setAppBadge?.().catch(() => undefined),
     ]),

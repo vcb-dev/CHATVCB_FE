@@ -34,7 +34,7 @@ export function RoomMenu({
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
           <span className="room-label-dot" style={{ background: l.color }} />
           <span style={{ flex: 1 }}>{l.name}</span>
-          {room.labelId === l.id ? <CheckOutlined style={{ color: '#0084ff', fontSize: 12 }} /> : null}
+          {room.labelId === l.id ? <CheckOutlined style={{ color: 'var(--ui-primary)', fontSize: 12 }} /> : null}
         </span>
       ),
       onClick: () => actions.setLabel(room, l.id),

@@ -856,7 +856,9 @@ export type TaskPreset = {
 export type NewsBlock =
   | { type: 'paragraph'; text: string }
   | { type: 'heading'; text: string }
-  | { type: 'image'; imageId: string; caption: string };
+  | { type: 'image'; imageId: string; caption: string }
+  /** Video kéo từ Facebook; `videoId` trỏ vào `NewsPost.videos` */
+  | { type: 'video'; videoId: string };
 
 export type NewsImage = {
   id: string;
@@ -864,6 +866,9 @@ export type NewsImage = {
   displayUrl: string;
   thumbUrl: string;
 };
+
+/** `posterUrl` có thể 404 khi Facebook không có ảnh poster */
+export type NewsVideo = { id: string; url: string; posterUrl: string };
 
 export type NewsReactionKind = 'like' | 'love' | 'haha' | 'wow' | 'sad' | 'angry';
 
@@ -917,6 +922,8 @@ export type NewsPost = NewsCard & {
   reactions: NewsReactionSummary;
   blocks: NewsBlock[];
   images: NewsImage[];
+  /** Thiếu khi BE cũ chưa trả */
+  videos?: NewsVideo[];
 };
 
 export type NewsCardPage = { items: NewsCard[]; nextCursor: string | null };

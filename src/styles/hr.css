@@ -35,11 +35,27 @@
   border-radius: 6px;
 }
 
+.hr-card-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.hr-card-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
 /* ModuleLayout để body là khối thường. Form chi tiết cần cha flex cột (như .hr-detail-page cũ),
    không thì .hr-detail-tab-scroll (flex-basis 0) co về 0px và mọi tab trống trơn. */
 .ui-module-body:has(> .hr-detail-form) {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .hr-detail-form {

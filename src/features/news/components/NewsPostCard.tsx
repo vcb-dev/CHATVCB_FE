@@ -37,6 +37,7 @@ export const NewsPostCard = memo(function NewsPostCard(props: {
         title={post.title}
         blocks={post.blocks}
         images={post.images}
+        videos={post.videos}
         cover={post.cover}
         menu={
           hasMenu ? (

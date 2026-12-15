@@ -302,7 +302,7 @@ export function EmployeeDetailView({
   );
 
   return (
-    <ModuleLayout header={detailHeader}>
+    <ModuleLayout header={detailHeader} flush>
       <FormProvider {...form}>
         <Form
           layout="vertical"

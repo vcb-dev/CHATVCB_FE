@@ -2,8 +2,8 @@ import { Avatar } from 'antd';
 import { type ReactNode, useMemo } from 'react';
 import { UserAvatar } from '@/components/UserAvatar';
 import { NEWS_SOURCE_LABEL } from '@/lib/newsConstants';
-import type { NewsBlock, NewsImage } from '@/types';
-import { feedImages, type NewsPostAuthor } from '../utils/feed';
+import type { NewsBlock, NewsImage, NewsVideo } from '@/types';
+import { feedImages, feedVideos, type NewsPostAuthor } from '../utils/feed';
 import { NewsImageGrid } from './NewsImageGrid';
 import { NewsPostText } from './NewsPostText';
 import { NewsSourceIcon } from './NewsSourceIcon';
@@ -16,14 +16,17 @@ export function NewsPostView(props: {
   blocks: NewsBlock[];
   images: NewsImage[];
   cover: NewsImage | null;
+  videos?: NewsVideo[];
   menu?: ReactNode;
 }) {
   const { author, timeLabel, timeTitle, title, blocks, images, cover, menu } = props;
+  const videos = props.videos;
 
   const fImages = useMemo(
     () => feedImages({ cover, blocks, images }),
     [cover, blocks, images],
   );
+  const fVideos = useMemo(() => feedVideos(blocks, videos ?? []), [blocks, videos]);
 
   return (
     <article className="news-post-view">
@@ -71,6 +74,18 @@ export function NewsPostView(props: {
       <NewsPostText title={title} blocks={blocks} />
 
       {fImages.length > 0 ? <NewsImageGrid images={fImages} /> : null}
+
+      {fVideos.map((video) => (
+        <video
+          key={video.id}
+          className="news-post-video"
+          src={video.url}
+          poster={video.posterUrl}
+          controls
+          playsInline
+          preload="metadata"
+        />
+      ))}
     </article>
   );
 }

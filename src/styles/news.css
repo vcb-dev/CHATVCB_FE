@@ -648,6 +648,14 @@
   text-decoration: underline;
 }
 
+.news-post-video {
+  display: block;
+  width: 100%;
+  max-height: 600px;
+  margin-top: 10px;
+  background: #000;
+}
+
 .news-grid {
   display: grid;
   gap: 2px;

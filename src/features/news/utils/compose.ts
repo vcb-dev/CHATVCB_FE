@@ -38,7 +38,7 @@ function paragraphsOf(text: string): string[] {
 
 function firstText(blocks: NewsBlock[]): string | null {
   for (const block of blocks) {
-    if (block.type !== 'image') {
+    if (block.type === 'paragraph' || block.type === 'heading') {
       return block.text;
     }
   }
@@ -92,6 +92,8 @@ export function composeToPost(
       imageId: image.id,
       caption: captions.get(image.id) ?? '',
     })),
+    // Hộp đăng không sửa được video, giữ nguyên khối cũ; bỏ đi thì BE xoá luôn tệp video
+    ...previousBlocks.filter((block) => block.type === 'video'),
   ];
   if (blocks.length > NEWS_LIMITS.blocks) {
     throw new Error(COMPOSE_TOO_LONG);
@@ -102,7 +104,7 @@ export function composeToPost(
 /** Ngược lại của `composeToPost`: tiêu đề phụ của bài cũ thành một dòng thường */
 export function postToCompose(post: Pick<NewsPost, 'title' | 'blocks'>): string {
   const body = post.blocks
-    .flatMap((block) => (block.type === 'image' ? [] : [block.text]))
+    .flatMap((block) => (block.type === 'paragraph' || block.type === 'heading' ? [block.text] : []))
     .join('\n\n');
   if (!post.title || titleRepeats(post.title, post.blocks)) {
     return body;

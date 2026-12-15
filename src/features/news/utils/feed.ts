@@ -1,5 +1,13 @@
 import { NEWS_TIME_PRESETS, type NewsTimePreset } from '@/lib/newsConstants';
-import type { NewsCard, NewsFeedFilter, NewsImage, NewsPost, NewsSource } from '@/types';
+import type {
+  NewsBlock,
+  NewsCard,
+  NewsFeedFilter,
+  NewsImage,
+  NewsPost,
+  NewsSource,
+  NewsVideo,
+} from '@/types';
 
 export const NEWS_GRID_MAX = 5;
 
@@ -44,6 +52,14 @@ export function feedImages(
     image: imagesById.get(id)!,
     caption: captionById.get(id) ?? '',
   }));
+}
+
+/** Video theo thứ tự khối trong bài */
+export function feedVideos(blocks: NewsBlock[], videos: NewsVideo[]): NewsVideo[] {
+  const byId = new Map(videos.map((video) => [video.id, video]));
+  return blocks.flatMap((block) =>
+    block.type === 'video' && byId.has(block.videoId) ? [byId.get(block.videoId)!] : [],
+  );
 }
 
 export type NewsPostAuthor = {
